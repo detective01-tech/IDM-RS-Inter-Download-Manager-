@@ -63,21 +63,7 @@ pub fn find_binary(name: &str) -> Option<PathBuf> {
     #[cfg(not(windows))]
     let exe_name = name.to_string();
 
-    // Check alongside the IDM-RS executable first (portable/bundled installs)
-    if let Ok(self_exe) = std::env::current_exe() {
-        if let Some(dir) = self_exe.parent() {
-            let candidate = dir.join(&exe_name);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-            let nested = dir.join("bin").join(&exe_name);
-            if nested.is_file() {
-                return Some(nested);
-            }
-        }
-    }
-
-    // Prefer user-local bin FIRST so an up-to-date yt-dlp overrides stale system versions.
+    // 1. User-updated override FIRST so fresh yt-dlp updates always beat the bundled copy.
     #[cfg(windows)]
     if let Some(local) = dirs::data_local_dir() {
         let candidate = local.join("idm-rs").join("bin").join(&exe_name);
@@ -93,6 +79,34 @@ pub fn find_binary(name: &str) -> Option<PathBuf> {
         }
     }
 
+    // 2. Bundled copies shipped inside the all-in-one IDM-RS installer/package.
+    if let Ok(self_exe) = std::env::current_exe() {
+        if let Some(dir) = self_exe.parent() {
+            let nested = dir.join("bin").join(&exe_name);
+            if nested.is_file() {
+                return Some(nested);
+            }
+            let sibling = dir.join(&exe_name);
+            if sibling.is_file() {
+                return Some(sibling);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        if let Some(home) = dirs::home_dir() {
+            let user_bundled = home.join(".local/lib/idm-rs/bin").join(&exe_name);
+            if user_bundled.is_file() {
+                return Some(user_bundled);
+            }
+        }
+        let sys_bundled = PathBuf::from("/usr/lib/idm-rs/bin").join(&exe_name);
+        if sys_bundled.is_file() {
+            return Some(sys_bundled);
+        }
+    }
+
+    // 3. System PATH and common package-manager shims.
     if let Ok(path_var) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_var) {
             let candidate = dir.join(&exe_name);

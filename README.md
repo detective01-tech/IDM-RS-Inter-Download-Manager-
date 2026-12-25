@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.8.1-blue?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v0.8.2-blue?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/built%20with-Rust-orange?style=flat-square&logo=rust" alt="Rust" />
   <img src="https://img.shields.io/badge/UI-egui%20%2F%20eframe-2b8a3e?style=flat-square" alt="egui/eframe" />
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20x64-informational?style=flat-square" alt="Linux & Windows" />
@@ -44,7 +44,7 @@
 
 ---
 
-## Key Features (`v0.8.1`)
+## Key Features (`v0.8.2`)
 
 | Area | Highlights |
 | :--- | :--- |
@@ -58,65 +58,54 @@
 
 ---
 
-## Download &amp; Install (Pre-Built — No Source Clone Needed)
+## Download &amp; Install (All-in-One — No Extra Setup Needed)
 
 Grab the ready-to-install packages from **[GitHub Releases](https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/latest)**.
 
-Release binaries built via GitHub Actions target **`ubuntu-22.04` (`glibc 2.35`)**, supporting **Debian 12+, Ubuntu 22.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, Kali, Arch Linux, Manjaro, EndeavourOS, CachyOS, Fedora, and openSUSE**.
+**Every release installer bundles `ffmpeg` and `yt-dlp` directly inside** — high-resolution YouTube/streaming merging (`1080p`/`2K`/`4K`) and `MP3 320k` conversion work right out of the box with zero extra commands! Only the browser extension requires one quick **manual** step (and IDM-RS opens a guided **Connect Browser Extension** popup right on first launch where you copy the folder path and paste your Extension ID).
+
+Release binaries built via GitHub Actions target **`ubuntu-22.04` (`glibc 2.35`)** and **`windows-latest` (`x64`)**, supporting **Windows 10/11, Debian 12+, Ubuntu 22.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, Kali, Arch Linux, Manjaro, EndeavourOS, CachyOS, Fedora, and openSUSE**.
 
 ### Windows 10 / 11 (x64)
-- **One-click Installer (`.exe`):** Download and run **`IDM-RS-0.8.1-Setup-x64.exe`** (installs to `%LOCALAPPDATA%\Programs\IDM-RS` — no administrator prompt required, creates Desktop + Start Menu shortcuts, registers Firefox host manifest, and includes an uninstaller).
-- **Portable ZIP:** Extract **`idm-rs-0.8.1-windows-x64.zip`** and double-click `idm-rs.exe` (no black console window!).
-- **Connect Chrome / Brave / Edge / Vivaldi:**
-  1. Open `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the `extension\` folder inside your install folder.
-  2. Run:
-     ```powershell
-     powershell -ExecutionPolicy Bypass -File setup-browser.ps1 -ChromeExtId <YOUR_EXTENSION_ID>
-     ```
-     *(This also downloads the latest `yt-dlp.exe` into `%LOCALAPPDATA%\idm-rs\bin\yt-dlp.exe`.)*
-- **Debug Build:** Download **`idm-rs-0.8.1-windows-x64-debug.zip`** (keeps the console open and includes `.pdb` symbols for bug reports).
+- **All-in-One Installer (recommended):** Download and run **`IDM-RS-0.8.2-Setup-x64.exe`** (bundles `ffmpeg.exe` + `yt-dlp.exe`; installs to `%LOCALAPPDATA%\Programs\IDM-RS` — no admin prompt required; creates Desktop + Start Menu shortcuts, registers Firefox manifest, and includes an uninstaller).
+- **Portable ZIP:** Extract **`idm-rs-0.8.2-windows-x64.zip`** and double-click `idm-rs.exe` (includes `bin\ffmpeg.exe` &amp; `bin\yt-dlp.exe`, no black console window).
+- **Browser Extension (Manual Setup — prompted automatically on first launch):**
+  1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`) → enable **Developer mode** → click **Load unpacked** → select the `extension\` folder shown in the popup.
+  2. Copy the shown **Extension ID**, paste it into IDM-RS's **Connect Browser Extension** popup, and click **Connect Browser** *(no PowerShell command needed!)*.
+  3. For **Firefox**, open `about:debugging` → **This Firefox** → **Load Temporary Add-on** → select `extension\manifest.firefox.json`.
+- **Debug Build:** Download **`idm-rs-0.8.2-windows-x64-debug.zip`** (keeps the console open and includes `.pdb` symbols for bug reports).
 
 ### Debian / Ubuntu / Zorin OS / Linux Mint / Pop!_OS / Kali (`.deb`)
 ```bash
-sudo apt install ./idm-rs_0.8.1_amd64.deb
+sudo apt install ./idm-rs_0.8.2_amd64.deb
 ```
-To connect Chrome / Brave / Edge / Chromium / Vivaldi:
-1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
-2. Enable **Developer mode** → click **Load unpacked** → select `/usr/share/idm-rs/extension`.
-3. Copy the shown **Extension ID** and run:
-   ```bash
-   idm-rs-setup-browser --chrome-ext-id <YOUR_EXTENSION_ID>
-   ```
-For **Firefox**, open `about:debugging` → **This Firefox** → **Load Temporary Add-on** → select `/usr/share/idm-rs/extension/manifest.firefox.json` (the system native messaging manifest is already registered automatically).
+Bundled `ffmpeg` and `yt-dlp` install cleanly into `/usr/lib/idm-rs/bin/` without conflicting with system packages. Launch **IDM-RS** and follow the automatic **Connect Browser Extension** popup: load `/usr/share/idm-rs/extension` manually, then paste the Extension ID into the popup and click **Connect Browser**.
 
 ### Arch Linux / Manjaro / EndeavourOS / CachyOS
 Option A — using the attached `PKGBUILD`:
 ```bash
 makepkg -si
 ```
-Option B — universal pre-built tarball (no Rust required):
+Option B — all-in-one universal tarball (no Rust required):
 ```bash
-tar -xzf idm-rs-0.8.1-linux-x86_64.tar.gz
-cd idm-rs-0.8.1-linux-x86_64
+tar -xzf idm-rs-0.8.2-linux-x86_64.tar.gz
+cd idm-rs-0.8.2-linux-x86_64
 ./install.sh
 ```
 
 ### Fedora / openSUSE / All Other Linux Distributions
 ```bash
-tar -xzf idm-rs-0.8.1-linux-x86_64.tar.gz
-cd idm-rs-0.8.1-linux-x86_64
+tar -xzf idm-rs-0.8.2-linux-x86_64.tar.gz
+cd idm-rs-0.8.2-linux-x86_64
 ./install.sh
 ```
-After loading the `extension/` folder in Chrome/Brave/Edge, register your ID with:
-```bash
-./install.sh --chrome-ext-id <YOUR_EXTENSION_ID>
-```
+Launch **IDM-RS** and follow the **Connect Browser Extension** popup (or run `./install.sh --chrome-ext-id <YOUR_EXTENSION_ID>`).
 
 ### Linux Debug Build (For Bug Reports &amp; Stack Traces)
-Download `idm-rs-0.8.1-linux-x86_64-debug.tar.gz` from Releases:
+Download `idm-rs-0.8.2-linux-x86_64-debug.tar.gz` from Releases:
 ```bash
-tar -xzf idm-rs-0.8.1-linux-x86_64-debug.tar.gz
-cd idm-rs-0.8.1-linux-x86_64-debug
+tar -xzf idm-rs-0.8.2-linux-x86_64-debug.tar.gz
+cd idm-rs-0.8.2-linux-x86_64-debug
 RUST_BACKTRACE=1 ./bin/idm-rs
 ```
 
@@ -127,12 +116,9 @@ sha256sum -c SHA256SUMS.txt
 
 ---
 
-## Optional Runtime Dependencies (Video / Audio)
-- **`ffmpeg`** — required for merging separate high-resolution video+audio streams (720p/1080p/2K/4K) and MP3 conversion:
-  - Debian / Ubuntu / Zorin / Mint: `sudo apt install -y ffmpeg`
-  - Arch / Manjaro: `sudo pacman -S ffmpeg`
-  - Fedora: `sudo dnf install ffmpeg`
-- **`yt-dlp`** — `./install.sh` and `idm-rs-setup-browser` automatically install/update the latest official `yt-dlp` binary into `~/.local/bin/yt-dlp` (distro repository versions are often outdated and cause HTTP 403 errors on YouTube).
+## Bundled Media Tools &amp; Updates (`ffmpeg` + `yt-dlp`)
+- Both **`ffmpeg`** and **`yt-dlp`** are **bundled right inside the all-in-one installers** (`THIRD_PARTY_NOTICES.txt` documents upstream licenses: FFmpeg GPLv3 static builds, `yt-dlp` Unlicense).
+- Because YouTube changes its player rules frequently, you can click **Options → Browser → Open Browser Setup &amp; Update yt-dlp... → Update yt-dlp** anytime inside IDM-RS. Updated copies are saved to `~/.local/bin/yt-dlp` (Linux) or `%LOCALAPPDATA%\idm-rs\bin\yt-dlp.exe` (Windows) and automatically take priority over the bundled copy.
 
 ---
 
@@ -186,17 +172,16 @@ Generates `dist/` containing `.deb`, universal `.tar.gz`, debug `.tar.gz`, Arch 
 ### Automated GitHub Releases (Linux &amp; Windows)
 Pushing any version tag matching `v*` triggers `.github/workflows/release.yml`, which builds **both** `ubuntu-22.04` (glibc 2.35) and `windows-latest` (native MSVC `.exe` + Inno Setup installer) and publishes all assets to GitHub Releases:
 ```bash
-git tag v0.8.1
-git push origin main v0.8.1
+git tag v0.8.2
+git push origin main v0.8.2
 ```
 
 ---
 
 ## Troubleshooting
-- **YouTube `HTTP 403` error:** Run `idm-rs-setup-browser` (`.deb`) or `./install.sh` (tarball) to update `~/.local/bin/yt-dlp` to the latest release.
-- **Browser extension shows disconnected:** Confirm you ran `--chrome-ext-id <YOUR_ID>` with the exact ID shown in `chrome://extensions` and reload the extension.
-- **Missing audio/high resolutions or MP3 conversion:** Install `ffmpeg`.
-- **Saved state &amp; settings location:** `~/.local/share/idm-rs/state.json`.
+- **YouTube `HTTP 403` error:** Open **Options → Browser → Open Browser Setup &amp; Update yt-dlp...** and click **Update yt-dlp** (or run `./install.sh` / `idm-rs-setup-browser`).
+- **Browser extension shows disconnected:** Open **Options → Browser → Open Browser Setup &amp; Update yt-dlp...**, paste the exact Extension ID from `chrome://extensions`, click **Connect Browser**, and reload the extension.
+- **Saved state &amp; settings location:** `~/.local/share/idm-rs/state.json` (Linux) or `%LOCALAPPDATA%\idm-rs\state.json` (Windows).
 
 ## Uninstall
 - Installed via `.deb`:

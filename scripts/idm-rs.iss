@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.8.0"
+  #define MyAppVersion "0.8.2"
 #endif
 
 [Setup]
@@ -32,10 +32,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\dist\.win-staging\idm-rs.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\.win-staging\idm-rs-host.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\.win-staging\bin\*"; DestDir: "{app}\bin"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\assets\idm-rs.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\scripts\setup-browser.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\.win-staging\com.idmrs.host.firefox.json"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

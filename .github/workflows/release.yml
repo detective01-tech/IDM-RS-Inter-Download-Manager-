@@ -30,6 +30,7 @@ jobs:
             build-essential \
             pkg-config \
             dpkg-dev \
+            xz-utils \
             curl \
             ca-certificates \
             libxkbcommon-dev \
@@ -52,8 +53,8 @@ jobs:
       - name: Build debug binaries
         run: cargo build --locked
 
-      - name: Package .deb, universal .tar.gz, debug .tar.gz, PKGBUILD, and checksums
-        run: bash scripts/build-release.sh --skip-build --with-debug
+      - name: Package all-in-one .deb, universal .tar.gz, debug .tar.gz, PKGBUILD, and checksums
+        run: bash scripts/build-release.sh --skip-build --with-debug --bundle-media
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
@@ -90,9 +91,9 @@ jobs:
           cargo build --release --locked
           cargo build --locked
 
-      - name: Package Setup .exe, portable .zip, debug .zip, and checksums
+      - name: Package all-in-one Setup .exe, portable .zip, debug .zip, and checksums
         shell: pwsh
-        run: ./scripts/build-windows.ps1 -SkipBuild -WithDebug
+        run: ./scripts/build-windows.ps1 -SkipBuild -WithDebug -BundleMedia
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -143,22 +144,21 @@ jobs:
           generate_release_notes: true
           files: release-assets/*
           body: |
-            ### Pre-built binaries for **Linux x86_64** (`ubuntu-22.04` / glibc 2.35) & **Windows x64**
+            ### All-in-One pre-built installers for **Linux x86_64** (`ubuntu-22.04` / glibc 2.35) & **Windows x64**
 
-            No Rust or source clone required!
+            **Everything is bundled inside a single installer** — **`ffmpeg` + `yt-dlp` are included** so 1080p/2K/4K video+audio merging and MP3 conversion work immediately out of the box with no extra downloads or commands! (Only the browser extension needs one manual **Load unpacked** step, and IDM-RS opens a guided setup popup on first launch where you paste your Extension ID.)
 
             #### Windows 10 / 11 (x64)
-            - **Installer (recommended):** Download and run **`IDM-RS-${{ steps.meta.outputs.version }}-Setup-x64.exe`** (no admin prompt required; adds Start Menu + Desktop shortcuts and Firefox host manifest).
-            - **Portable ZIP:** Extract **`idm-rs-${{ steps.meta.outputs.version }}-windows-x64.zip`** and double-click `idm-rs.exe`.
-            - **Connect Chrome / Brave / Edge / Vivaldi:** Run `setup-browser.ps1 -ChromeExtId <YOUR_EXTENSION_ID>` after loading the `extension\` folder in `chrome://extensions` (also installs the latest `yt-dlp.exe`).
+            - **All-in-One Installer (recommended):** Download and run **`IDM-RS-${{ steps.meta.outputs.version }}-Setup-x64.exe`** (includes `ffmpeg.exe` + `yt-dlp.exe`; no admin prompt required; adds Desktop/Start Menu shortcuts + Firefox manifest; opens the guided Browser Setup popup right after install).
+            - **Portable ZIP:** Extract **`idm-rs-${{ steps.meta.outputs.version }}-windows-x64.zip`** and double-click `idm-rs.exe` (includes `bin\ffmpeg.exe` & `bin\yt-dlp.exe`).
+            - **Manual Browser Extension Step:** Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`) → Developer mode → **Load unpacked** → select the `extension\` folder → paste the shown **Extension ID** into IDM-RS's popup and click **Connect Browser**.
             - **Debug Build:** **`idm-rs-${{ steps.meta.outputs.version }}-windows-x64-debug.zip`** (console output + `.pdb` symbols for bug reports).
 
             #### Debian / Ubuntu / Zorin OS / Linux Mint / Pop!_OS / Kali
             ```bash
             sudo apt install ./idm-rs_${{ steps.meta.outputs.version }}_amd64.deb
-            # Connect Chrome/Brave/Edge (after loading /usr/share/idm-rs/extension):
-            idm-rs-setup-browser --chrome-ext-id <YOUR_EXTENSION_ID>
             ```
+            Bundled `ffmpeg` and `yt-dlp` are placed cleanly in `/usr/lib/idm-rs/bin/` (won't conflict with system packages). Launch IDM-RS and follow the **Connect Browser Extension** popup to load `/usr/share/idm-rs/extension` and paste your Extension ID.
 
             #### Arch / Manjaro / EndeavourOS / Fedora / openSUSE / All Linux
             ```bash
@@ -175,5 +175,5 @@ jobs:
             RUST_BACKTRACE=1 ./bin/idm-rs
             ```
 
-            #### Optional (YouTube / Streaming Video & Audio + MP3 conversion)
-            Install `ffmpeg` for merging high-res video+audio streams and MP3 conversion. `yt-dlp` is fetched automatically by `install.sh`, `idm-rs-setup-browser`, and `setup-browser.ps1`.
+            #### Updating `yt-dlp` later
+            YouTube changes frequently — click **Options → Browser → Open Browser Setup & Update yt-dlp... → Update yt-dlp** anytime inside IDM-RS! Your updated copy is stored separately and automatically overrides the bundled one.

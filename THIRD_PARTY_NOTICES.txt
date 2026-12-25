@@ -1,0 +1,21 @@
+THIRD-PARTY NOTICES
+===================
+
+All-in-one IDM-RS release packages bundle the following unmodified third-party
+command-line tools inside `bin/` (Windows & Linux tarballs) or
+`/usr/lib/idm-rs/bin/` (Linux .deb & Arch PKGBUILD):
+
+1. FFmpeg (static build)
+   - Source: https://github.com/BtbN/FFmpeg-Builds (upstream: https://ffmpeg.org)
+   - License: GNU General Public License v3.0 (GPLv3) / LGPL components
+   - Full source code and build scripts are published at the URLs above.
+
+2. yt-dlp
+   - Source: https://github.com/yt-dlp/yt-dlp
+   - License: The Unlicense (public domain)
+
+You can replace/update `yt-dlp` at any time without modifying the bundled copy
+by clicking "Update yt-dlp" in IDM-RS -> Options -> Browser, or by placing a
+newer binary at:
+  - Linux:   ~/.local/bin/yt-dlp
+  - Windows: %LOCALAPPDATA%\idm-rs\bin\yt-dlp.exe

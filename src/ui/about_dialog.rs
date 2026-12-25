@@ -18,13 +18,13 @@ pub fn render_about_dialog(ctx: &egui::Context, open: &mut bool) {
                 .inner_margin(egui::Margin::same(14)),
         )
         .show(ctx, |ui| {
-            ui.strong("Internet Download Manager for Linux (IDM-RS)");
+            ui.strong("Internet Download Manager (IDM-RS)");
             ui.label(concat!("Version ", env!("CARGO_PKG_VERSION")));
             ui.add_space(6.0);
-            ui.label("A pure-Rust modern classic IDM desktop experience for Linux:");
+            ui.label("A pure-Rust modern classic IDM desktop experience for Linux & Windows:");
             ui.label("• Dynamic multi-connection HTTP/HTTPS segmentation");
             ui.label("• Atomic pause/resume, Queue Scheduler & Site Grabber");
-            ui.label("• Batch pattern downloads, Task Properties & live speed graph");
+            ui.label("• Batch pattern downloads, Task Properties & duplicate detection");
             ui.label("• Browser extension (Chrome/Brave/Edge/Firefox) + Native Messaging");
             ui.label("• YouTube & streaming Video/Audio downloads (4K/2K/1080p/MP3/M4A)");
             ui.add_space(10.0);

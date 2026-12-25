@@ -1,6 +1,7 @@
 pub mod about_dialog;
 pub mod add_url_dialog;
 pub mod batch_dialog;
+pub mod browser_setup_dialog;
 pub mod complete_dialog;
 pub mod duplicate_dialog;
 pub mod file_info_dialog;
@@ -20,6 +21,7 @@ use crate::model::{Category, DownloadStatus, DownloadTask, DuplicateAction, Side
 use crate::theme;
 use add_url_dialog::AddUrlDialog;
 use batch_dialog::BatchDialog;
+use browser_setup_dialog::{BrowserSetupDialog, BrowserSetupEvent};
 use complete_dialog::{render_complete_dialog, CompleteAction, CompletedInfo};
 use duplicate_dialog::{DuplicatePrompt, DuplicateResult, DUP_DIALOG_W};
 use eframe::egui::{self, Color32, Margin, RichText, Stroke, Vec2};
@@ -54,6 +56,7 @@ pub struct IdmApp {
     sort_asc: bool,
     add_url_dialog: AddUrlDialog,
     batch_dialog: BatchDialog,
+    browser_setup_dialog: BrowserSetupDialog,
     file_info_dialog: FileInfoDialog,
     grabber_dialog: GrabberDialog,
     options_dialog: OptionsDialog,
@@ -80,6 +83,10 @@ impl IdmApp {
         initial_url: Option<String>,
         main_window_visible: bool,
     ) -> Self {
+        let mut browser_setup_dialog = BrowserSetupDialog::default();
+        if main_window_visible && !manager.settings.browser_setup_prompted {
+            browser_setup_dialog.show();
+        }
         Self {
             manager,
             clipboard: ClipboardMonitor::default(),
@@ -99,6 +106,7 @@ impl IdmApp {
             sort_asc: false,
             add_url_dialog: AddUrlDialog::default(),
             batch_dialog: BatchDialog::default(),
+            browser_setup_dialog,
             file_info_dialog: FileInfoDialog::default(),
             grabber_dialog: GrabberDialog::default(),
             options_dialog: OptionsDialog::default(),
@@ -2485,6 +2493,24 @@ impl eframe::App for IdmApp {
             self.manager.settings = new_settings;
             self.manager.update_global_speed_limit(lim_on, lim_kbps);
             self.set_toast("Options saved");
+        }
+        if self.options_dialog.take_open_browser_setup() {
+            self.browser_setup_dialog.show();
+        }
+        if let Some(ev) = self.browser_setup_dialog.render(ctx, &self.manager.rt, &self.manager.settings) {
+            match ev {
+                BrowserSetupEvent::Dismissed { mark_prompted } => {
+                    if mark_prompted && !self.manager.settings.browser_setup_prompted {
+                        self.manager.settings.browser_setup_prompted = true;
+                        self.manager.persist_now();
+                    }
+                }
+                BrowserSetupEvent::Connected(msg) => {
+                    self.manager.settings.browser_setup_prompted = true;
+                    self.manager.persist_now();
+                    self.set_toast(msg);
+                }
+            }
         }
 
         if let Some((enabled, kbps)) = self.speed_limiter_dialog.render(ctx) {

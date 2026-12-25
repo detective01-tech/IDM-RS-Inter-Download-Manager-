@@ -1,6 +1,7 @@
 param(
     [switch]$SkipBuild,
-    [switch]$WithDebug
+    [switch]$WithDebug,
+    [switch]$BundleMedia
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,6 +37,25 @@ if (-not (Test-Path $RelExe) -or -not (Test-Path $RelHost)) {
 Copy-Item $RelExe (Join-Path $StagingDir "idm-rs.exe")
 Copy-Item $RelHost (Join-Path $StagingDir "idm-rs-host.exe")
 
+# Optionally bundle static ffmpeg.exe + latest yt-dlp.exe inside bin\ for zero-extra-install UX
+$BundleBinDir = Join-Path $StagingDir "bin"
+New-Item -ItemType Directory -Force -Path $BundleBinDir | Out-Null
+if ($BundleMedia) {
+    Write-Host "Downloading latest official yt-dlp.exe..."
+    Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile (Join-Path $BundleBinDir "yt-dlp.exe") -UseBasicParsing
+
+    Write-Host "Downloading static ffmpeg.exe (BtbN win64-gpl)..."
+    $FfZip = Join-Path $StagingDir "ffmpeg-win64.zip"
+    $FfExtract = Join-Path $StagingDir "ffmpeg-extract"
+    Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile $FfZip -UseBasicParsing
+    Expand-Archive -Path $FfZip -DestinationPath $FfExtract -Force
+    $FfExe = Get-ChildItem -Path $FfExtract -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+    if (-not $FfExe) { throw "Failed to locate ffmpeg.exe inside downloaded archive." }
+    Copy-Item $FfExe.FullName (Join-Path $BundleBinDir "ffmpeg.exe")
+    Remove-Item -Recurse -Force $FfZip, $FfExtract
+    Write-Host "  Bundled tools ready in dist\.win-staging\bin\"
+}
+
 # Default Firefox manifest pointing at Inno Setup's {localappdata}\Programs\IDM-RS path
 $DefaultInstallHost = Join-Path $env:LOCALAPPDATA "Programs\IDM-RS\idm-rs-host.exe"
 $FfManifest = [ordered]@{
@@ -54,6 +74,10 @@ New-Item -ItemType Directory -Force -Path $PortDir | Out-Null
 Copy-Item $RelExe (Join-Path $PortDir "idm-rs.exe")
 Copy-Item $RelHost (Join-Path $PortDir "idm-rs-host.exe")
 Copy-Item (Join-Path $RootDir "assets\idm-rs.ico") (Join-Path $PortDir "idm-rs.ico")
+Copy-Item (Join-Path $RootDir "THIRD_PARTY_NOTICES.txt") (Join-Path $PortDir "THIRD_PARTY_NOTICES.txt")
+if ((Get-ChildItem -Path $BundleBinDir -File -ErrorAction SilentlyContinue).Count -gt 0) {
+    Copy-Item -Recurse $BundleBinDir (Join-Path $PortDir "bin")
+}
 Copy-Item -Recurse (Join-Path $RootDir "extension") (Join-Path $PortDir "extension")
 Copy-Item (Join-Path $RootDir "scripts\setup-browser.ps1") (Join-Path $PortDir "setup-browser.ps1")
 Copy-Item (Join-Path $RootDir "README.md") (Join-Path $PortDir "README.md")

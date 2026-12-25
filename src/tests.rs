@@ -741,3 +741,23 @@ fn ytdlp_progress_flags_template_and_multistream_tracking() {
     assert_eq!((dl4, tot4), (22_780_000, Some(22_780_000)));
     assert_eq!(st4, "Merging / converting media...");
 }
+
+#[test]
+fn browser_extension_id_normalization_and_settings_compat() {
+    use crate::browser_setup::normalize_extension_id;
+    assert_eq!(
+        normalize_extension_id("  IHGPMDKGPHLDOEIDLAPIAHKAGIAFLBKJ  "),
+        "ihgpmdkgphldoeidlapiahkagiaflbkj"
+    );
+    assert_eq!(
+        normalize_extension_id("chrome-extension://ihgpmdkgphldoeidlapiahkagiaflbkj/popup.html"),
+        "ihgpmdkgphldoeidlapiahkagiaflbkj"
+    );
+
+    // Older state.json without browser_setup_prompted still deserializes cleanly
+    let json = serde_json::to_value(AppSettings::default()).unwrap();
+    let mut map = json.as_object().unwrap().clone();
+    map.remove("browser_setup_prompted");
+    let loaded: AppSettings = serde_json::from_value(serde_json::Value::Object(map)).unwrap();
+    assert!(!loaded.browser_setup_prompted);
+}

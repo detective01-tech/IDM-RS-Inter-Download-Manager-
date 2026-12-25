@@ -3,6 +3,7 @@ set -euo pipefail
 
 SKIP_BUILD=0
 WITH_DEBUG=0
+BUNDLE_MEDIA=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --skip-build)
@@ -13,9 +14,13 @@ while [ $# -gt 0 ]; do
       WITH_DEBUG=1
       shift
       ;;
+    --bundle-media)
+      BUNDLE_MEDIA=1
+      shift
+      ;;
     *)
       echo "Unknown option: $1"
-      echo "Usage: ./scripts/build-release.sh [--skip-build] [--with-debug]"
+      echo "Usage: ./scripts/build-release.sh [--skip-build] [--with-debug] [--bundle-media]"
       exit 1
       ;;
   esac
@@ -53,6 +58,30 @@ fi
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR" "$WORK_DIR"
 
+# Optionally fetch static ffmpeg + latest yt-dlp for true all-in-one single-package installs
+BUNDLE_DIR="$WORK_DIR/bundled-tools"
+if [ "$BUNDLE_MEDIA" -eq 1 ]; then
+  mkdir -p "$BUNDLE_DIR"
+  echo "Downloading latest official yt-dlp (Linux x86_64)..."
+  curl -4 -sSfL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "$BUNDLE_DIR/yt-dlp"
+  chmod 755 "$BUNDLE_DIR/yt-dlp"
+
+  echo "Downloading static ffmpeg (BtbN linux64-gpl)..."
+  FF_ARCHIVE="$WORK_DIR/ffmpeg-linux64.tar.xz"
+  curl -4 -sSfL https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz -o "$FF_ARCHIVE"
+  FF_EXTRACT="$WORK_DIR/ffmpeg-extract"
+  mkdir -p "$FF_EXTRACT"
+  tar -xf "$FF_ARCHIVE" -C "$FF_EXTRACT" --wildcards '*/bin/ffmpeg'
+  FF_BIN="$(find "$FF_EXTRACT" -type f -name ffmpeg | head -n1)"
+  if [ -z "$FF_BIN" ]; then
+    echo "Error: failed to extract ffmpeg from archive."
+    exit 1
+  fi
+  install -m 755 "$FF_BIN" "$BUNDLE_DIR/ffmpeg"
+  rm -rf "$FF_ARCHIVE" "$FF_EXTRACT"
+  echo "  Bundled tools ready: $(du -h "$BUNDLE_DIR/ffmpeg" "$BUNDLE_DIR/yt-dlp" | tr '\n' ' ')"
+fi
+
 # Detect minimum glibc version required by the compiled binary
 MIN_GLIBC="$(objdump -T "$REL_BIN" 2>/dev/null | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sed 's/GLIBC_//' | sort -Vu | tail -n1 || true)"
 if [ -n "$MIN_GLIBC" ]; then
@@ -73,12 +102,19 @@ install -m 755 "$REL_HOST" "$UNI_DIR/bin/idm-rs-host"
 if command -v strip >/dev/null 2>&1; then
   strip "$UNI_DIR/bin/idm-rs" "$UNI_DIR/bin/idm-rs-host" || true
 fi
+if [ -f "$BUNDLE_DIR/ffmpeg" ]; then
+  install -m 755 "$BUNDLE_DIR/ffmpeg" "$UNI_DIR/bin/ffmpeg"
+fi
+if [ -f "$BUNDLE_DIR/yt-dlp" ]; then
+  install -m 755 "$BUNDLE_DIR/yt-dlp" "$UNI_DIR/bin/yt-dlp"
+fi
 cp -a "$ROOT_DIR/assets" "$UNI_DIR/assets"
 cp -a "$ROOT_DIR/extension" "$UNI_DIR/extension"
 install -m 755 "$ROOT_DIR/install.sh" "$UNI_DIR/install.sh"
 install -m 755 "$ROOT_DIR/uninstall.sh" "$UNI_DIR/uninstall.sh"
 cp -a "$ROOT_DIR/README.md" "$UNI_DIR/README.md"
 cp -a "$ROOT_DIR/Cargo.toml" "$UNI_DIR/Cargo.toml"
+cp -a "$ROOT_DIR/THIRD_PARTY_NOTICES.txt" "$UNI_DIR/THIRD_PARTY_NOTICES.txt"
 find "$UNI_DIR" -type d -exec chmod 755 {} +
 
 tar -C "$WORK_DIR" -czf "$DIST_DIR/${UNI_NAME}.tar.gz" "$UNI_NAME"
@@ -104,6 +140,17 @@ if command -v dpkg-deb >/dev/null 2>&1; then
 
   install -m 755 "$UNI_DIR/bin/idm-rs" "$DEB_DIR/usr/bin/idm-rs"
   install -m 755 "$UNI_DIR/bin/idm-rs-host" "$DEB_DIR/usr/bin/idm-rs-host"
+  if [ -f "$BUNDLE_DIR/ffmpeg" ] || [ -f "$BUNDLE_DIR/yt-dlp" ]; then
+    mkdir -p "$DEB_DIR/usr/lib/idm-rs/bin"
+    if [ -f "$BUNDLE_DIR/ffmpeg" ]; then
+      install -m 755 "$BUNDLE_DIR/ffmpeg" "$DEB_DIR/usr/lib/idm-rs/bin/ffmpeg"
+    fi
+    if [ -f "$BUNDLE_DIR/yt-dlp" ]; then
+      install -m 755 "$BUNDLE_DIR/yt-dlp" "$DEB_DIR/usr/lib/idm-rs/bin/yt-dlp"
+    fi
+  fi
+  mkdir -p "$DEB_DIR/usr/share/doc/idm-rs"
+  install -m 644 "$ROOT_DIR/THIRD_PARTY_NOTICES.txt" "$DEB_DIR/usr/share/doc/idm-rs/THIRD_PARTY_NOTICES.txt"
   install -m 644 "$ROOT_DIR/assets/idm-rs.svg" "$DEB_DIR/usr/share/icons/hicolor/scalable/apps/idm-rs.svg"
   install -m 644 "$ROOT_DIR/assets/idm-rs.png" "$DEB_DIR/usr/share/icons/hicolor/256x256/apps/idm-rs.png"
   cp -a "$ROOT_DIR/extension" "$DEB_DIR/usr/share/idm-rs/extension"
@@ -346,6 +393,13 @@ package() {
   cd "\$srcdir/idm-rs-\${pkgver}-linux-x86_64"
   install -Dm755 bin/idm-rs "\$pkgdir/usr/bin/idm-rs"
   install -Dm755 bin/idm-rs-host "\$pkgdir/usr/bin/idm-rs-host"
+  if [ -f bin/ffmpeg ]; then
+    install -Dm755 bin/ffmpeg "\$pkgdir/usr/lib/idm-rs/bin/ffmpeg"
+  fi
+  if [ -f bin/yt-dlp ]; then
+    install -Dm755 bin/yt-dlp "\$pkgdir/usr/lib/idm-rs/bin/yt-dlp"
+  fi
+  install -Dm644 THIRD_PARTY_NOTICES.txt "\$pkgdir/usr/share/doc/idm-rs/THIRD_PARTY_NOTICES.txt"
   install -Dm644 assets/idm-rs.svg "\$pkgdir/usr/share/icons/hicolor/scalable/apps/idm-rs.svg"
   install -Dm644 assets/idm-rs.png "\$pkgdir/usr/share/icons/hicolor/256x256/apps/idm-rs.png"
   install -d "\$pkgdir/usr/share/idm-rs/extension"

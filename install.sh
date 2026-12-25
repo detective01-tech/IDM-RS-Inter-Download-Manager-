@@ -29,6 +29,8 @@ ICON_SRC="$SCRIPT_DIR/assets/idm-rs.svg"
 ICON_PNG_SRC="$SCRIPT_DIR/assets/idm-rs.png"
 
 BIN_DIR="$HOME/.local/bin"
+BUNDLED_BIN_DIR="$HOME/.local/lib/idm-rs/bin"
+EXT_INSTALL_DIR="$HOME/.local/share/idm-rs/extension"
 ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
 ICON_PNG_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 APP_DIR="$HOME/.local/share/applications"
@@ -42,7 +44,7 @@ if [ ! -f "$BIN_SRC" ] || [ ! -f "$HOST_SRC" ]; then
   cargo build --release --manifest-path "$SCRIPT_DIR/Cargo.toml"
 fi
 
-mkdir -p "$BIN_DIR" "$ICON_DIR" "$ICON_PNG_DIR" "$APP_DIR"
+mkdir -p "$BIN_DIR" "$BUNDLED_BIN_DIR" "$EXT_INSTALL_DIR" "$ICON_DIR" "$ICON_PNG_DIR" "$APP_DIR"
 
 install -m 755 "$BIN_SRC" "$BIN_DIR/idm-rs"
 install -m 755 "$HOST_SRC" "$BIN_DIR/idm-rs-host"
@@ -51,7 +53,22 @@ if [ -f "$ICON_PNG_SRC" ]; then
   install -m 644 "$ICON_PNG_SRC" "$ICON_PNG_DIR/idm-rs.png"
 fi
 
-# Install/update official latest yt-dlp in ~/.local/bin (distro apt versions are often stale and trigger YouTube 403!)
+# Install bundled ffmpeg / yt-dlp from all-in-one tarball (isolated under ~/.local/lib/idm-rs/bin)
+for TOOL in ffmpeg yt-dlp; do
+  if [ -f "$SCRIPT_DIR/bin/$TOOL" ]; then
+    install -m 755 "$SCRIPT_DIR/bin/$TOOL" "$BUNDLED_BIN_DIR/$TOOL"
+    echo "  Bundled $TOOL installed to $BUNDLED_BIN_DIR/$TOOL"
+  fi
+done
+
+# Copy unpacked browser extension to a permanent location so deleting the tarball won't break it
+if [ -d "$SCRIPT_DIR/extension" ]; then
+  rm -rf "$EXT_INSTALL_DIR"
+  mkdir -p "$EXT_INSTALL_DIR"
+  cp -a "$SCRIPT_DIR/extension/." "$EXT_INSTALL_DIR/"
+fi
+
+# Install/update official latest yt-dlp in ~/.local/bin (overrides bundled copy automatically!)
 if command -v curl >/dev/null 2>&1; then
   echo "Checking/updating yt-dlp in $BIN_DIR/yt-dlp..."
   if curl -4 -sSfL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "$BIN_DIR/yt-dlp.tmp"; then
@@ -60,7 +77,7 @@ if command -v curl >/dev/null 2>&1; then
     echo "  yt-dlp updated to $("$BIN_DIR/yt-dlp" --version)"
   else
     rm -f "$BIN_DIR/yt-dlp.tmp"
-    echo "  Warning: could not fetch latest yt-dlp (offline?). Keeping existing binary if present."
+    echo "  Note: could not fetch newer yt-dlp (offline?). Bundled/existing copy will be used."
   fi
 fi
 
@@ -139,13 +156,13 @@ echo "  App binary:  $BIN_DIR/idm-rs"
 echo "  Host binary: $BIN_DIR/idm-rs-host"
 echo "  Icon:        $ICON_DIR/idm-rs.svg"
 echo "  Launcher:    $APP_DIR/idm-rs.desktop"
-echo "  Extension:   $SCRIPT_DIR/extension"
+echo "  Extension:   $EXT_INSTALL_DIR"
 echo ""
 if [ -z "$CHROME_EXT_ID" ]; then
-  echo "Next step for Chrome / Brave / Edge:"
+  echo "Manual Browser Extension Setup (IDM-RS will also guide you with a popup on first launch!):"
   echo "  1. Open chrome://extensions -> enable Developer mode -> Load unpacked -> select:"
-  echo "     $SCRIPT_DIR/extension"
-  echo "  2. Copy the Extension ID and run:"
+  echo "     $EXT_INSTALL_DIR"
+  echo "  2. Copy the Extension ID and paste it inside the IDM-RS popup (or run):"
   echo "     ./install.sh --chrome-ext-id <YOUR_EXTENSION_ID>"
 else
   echo "Registered Chrome/Chromium/Brave/Edge extension ID: $CHROME_EXT_ID"
@@ -153,7 +170,7 @@ fi
 echo ""
 echo "Firefox:"
 echo "  Open about:debugging -> This Firefox -> Load Temporary Add-on -> select:"
-echo "  $SCRIPT_DIR/extension/manifest.firefox.json"
+echo "  $EXT_INSTALL_DIR/manifest.firefox.json"
 echo ""
 if ! command -v yt-dlp >/dev/null 2>&1 || ! command -v ffmpeg >/dev/null 2>&1; then
   echo "Tip (for YouTube video/audio + MP3 conversion):"

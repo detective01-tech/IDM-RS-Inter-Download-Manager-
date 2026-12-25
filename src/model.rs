@@ -371,6 +371,8 @@ pub struct AppSettings {
     pub show_complete_dialog: bool,
     #[serde(default)]
     pub duplicate_action: DuplicateAction,
+    #[serde(default)]
+    pub browser_setup_prompted: bool,
 }
 
 fn default_true() -> bool {
@@ -446,6 +448,7 @@ impl Default for AppSettings {
             browser_integration_enabled: true,
             show_complete_dialog: true,
             duplicate_action: DuplicateAction::Ask,
+            browser_setup_prompted: false,
         }
     }
 }

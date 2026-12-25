@@ -24,6 +24,7 @@ pub struct OptionsDialog {
     proxy_port_text: String,
     speed_limit_text: String,
     selected_cat: Category,
+    open_browser_setup_requested: bool,
 }
 
 impl Default for OptionsDialog {
@@ -36,12 +37,17 @@ impl Default for OptionsDialog {
             proxy_port_text: draft.proxy_port.to_string(),
             speed_limit_text: draft.speed_limit_kbps.to_string(),
             selected_cat: Category::General,
+            open_browser_setup_requested: false,
             draft,
         }
     }
 }
 
 impl OptionsDialog {
+    pub fn take_open_browser_setup(&mut self) -> bool {
+        std::mem::take(&mut self.open_browser_setup_requested)
+    }
+
     pub fn show(&mut self, current: &AppSettings) {
         self.draft = current.clone();
         self.file_types_text = current.auto_capture_extensions.join(" ");
@@ -278,13 +284,14 @@ impl OptionsDialog {
                             ui.colored_label(theme::TEXT_MUTED, tip);
                         }
                         ui.add_space(8.0);
-                        ui.strong("Browser Extension Setup:");
+                        ui.strong("Browser Extension Setup (Manual):");
                         ui.label("1. Chrome/Brave/Edge: Open chrome://extensions -> Developer mode -> Load unpacked -> select the extension/ folder.");
-                        #[cfg(windows)]
-                        ui.label("2. Copy the Extension ID and run: setup-browser.ps1 -ChromeExtId <YOUR_ID>");
-                        #[cfg(not(windows))]
-                        ui.label("2. Copy the Extension ID and run: ./install.sh --chrome-ext-id <YOUR_ID>");
+                        ui.label("2. Copy the Extension ID and paste it inside the Connect Browser Extension popup.");
                         ui.label("3. Firefox: Open about:debugging -> Load Temporary Add-on -> select extension/manifest.firefox.json");
+                        ui.add_space(6.0);
+                        if ui.button("Open Browser Setup & Update yt-dlp...").clicked() {
+                            self.open_browser_setup_requested = true;
+                        }
                     }
                 }
 
