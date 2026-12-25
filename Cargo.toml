@@ -1,12 +1,12 @@
 [package]
 name = "idm-rs"
-version = "0.8.2"
+version = "0.8.3"
 edition = "2021"
 default-run = "idm-rs"
 description = "Classic Internet Download Manager (IDM) recreation for Linux and Windows in pure Rust"
 license = "MIT"
 repository = "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-"
-homepage = "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-"
+homepage = "https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/"
 keywords = ["download-manager", "idm", "rust", "egui", "yt-dlp"]
 categories = ["network-programming", "gui"]
 

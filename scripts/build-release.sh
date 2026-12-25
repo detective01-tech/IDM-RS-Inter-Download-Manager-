@@ -133,10 +133,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     "$DEB_DIR/usr/share/icons/hicolor/scalable/apps" \
     "$DEB_DIR/usr/share/icons/hicolor/256x256/apps" \
     "$DEB_DIR/usr/share/idm-rs" \
-    "$DEB_DIR/usr/lib/mozilla/native-messaging-hosts" \
-    "$DEB_DIR/etc/opt/chrome/native-messaging-hosts" \
-    "$DEB_DIR/etc/chromium/native-messaging-hosts" \
-    "$DEB_DIR/etc/brave/native-messaging-hosts"
+    "$DEB_DIR/usr/lib/mozilla/native-messaging-hosts"
 
   install -m 755 "$UNI_DIR/bin/idm-rs" "$DEB_DIR/usr/bin/idm-rs"
   install -m 755 "$UNI_DIR/bin/idm-rs-host" "$DEB_DIR/usr/bin/idm-rs-host"
@@ -271,23 +268,12 @@ EOF
 }
 EOF
 
-  # Placeholder system manifests for Chromium-based browsers (users run idm-rs-setup-browser with their ID)
-  for SYS_NM in \
-    "$DEB_DIR/etc/opt/chrome/native-messaging-hosts" \
-    "$DEB_DIR/etc/chromium/native-messaging-hosts" \
-    "$DEB_DIR/etc/brave/native-messaging-hosts"; do
-    cat > "$SYS_NM/com.idmrs.host.json" <<'EOF'
-{
-  "name": "com.idmrs.host",
-  "description": "IDM-RS Native Messaging Host",
-  "path": "/usr/bin/idm-rs-host",
-  "type": "stdio",
-  "allowed_origins": []
-}
-EOF
-  done
+  # Do NOT ship empty /etc/*/native-messaging-hosts manifests for Chromium browsers:
+  # an empty allowed_origins: [] file causes Chrome/Brave to reject the host with
+  # "Access to the specified native messaging host is forbidden."
+  # Users register their explicit Extension ID per-user via the first-run popup or idm-rs-setup-browser.
 
-  INSTALLED_KB="$(du -sk "$DEB_DIR/usr" "$DEB_DIR/etc" | awk '{s+=$1} END {print s}')"
+  INSTALLED_KB="$(du -sk "$DEB_DIR/usr" | awk '{s+=$1} END {print s}')"
   cat > "$DEB_DIR/DEBIAN/control" <<EOF
 Package: idm-rs
 Version: ${VERSION}
@@ -309,6 +295,15 @@ EOF
   cat > "$DEB_DIR/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
+# Clean up empty placeholder manifests shipped by v0.8.0-v0.8.2 if present
+for stale in \
+  /etc/opt/chrome/native-messaging-hosts/com.idmrs.host.json \
+  /etc/chromium/native-messaging-hosts/com.idmrs.host.json \
+  /etc/brave/native-messaging-hosts/com.idmrs.host.json; do
+  if [ -f "$stale" ] && grep -q '"allowed_origins": \[\]' "$stale" 2>/dev/null; then
+    rm -f "$stale"
+  fi
+done
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 fi
@@ -332,10 +327,7 @@ EOF
   find "$DEB_DIR" -type d -exec chmod 755 {} +
   find "$DEB_DIR/usr/share/idm-rs/extension" -type f -exec chmod 644 {} +
   chmod 644 "$DEB_DIR/DEBIAN/control" "$DEB_DIR/usr/share/applications/idm-rs.desktop" \
-    "$DEB_DIR/usr/lib/mozilla/native-messaging-hosts/com.idmrs.host.json" \
-    "$DEB_DIR/etc/opt/chrome/native-messaging-hosts/com.idmrs.host.json" \
-    "$DEB_DIR/etc/chromium/native-messaging-hosts/com.idmrs.host.json" \
-    "$DEB_DIR/etc/brave/native-messaging-hosts/com.idmrs.host.json"
+    "$DEB_DIR/usr/lib/mozilla/native-messaging-hosts/com.idmrs.host.json"
   chmod 755 "$DEB_DIR/DEBIAN" "$DEB_DIR/DEBIAN/postinst" "$DEB_DIR/DEBIAN/postrm"
   dpkg-deb --build --root-owner-group "$DEB_DIR" "$DIST_DIR/${DEB_NAME}.deb" >/dev/null
   echo "  Created dist/${DEB_NAME}.deb"

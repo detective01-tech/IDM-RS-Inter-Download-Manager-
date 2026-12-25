@@ -3,7 +3,7 @@
 const SITE_CONFIG = {
   repoOwner: "detective01-tech",
   repoName: "IDM-RS-Inter-Download-Manager-",
-  fallbackVersion: "0.8.2",
+  fallbackVersion: "0.8.3",
 
   // Optional Google AdSense monetization (leave client empty until approved).
   // Once approved, set client to "ca-pub-XXXXXXXXXXXXXXX" and fill slot IDs.

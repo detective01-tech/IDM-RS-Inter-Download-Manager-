@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.8.2-blue?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v0.8.3-blue?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" />
   <img src="https://img.shields.io/badge/built%20with-Rust-orange?style=flat-square&logo=rust" alt="Rust" />
   <img src="https://img.shields.io/badge/UI-egui%20%2F%20eframe-2b8a3e?style=flat-square" alt="egui/eframe" />
@@ -20,7 +20,7 @@
 
 <p align="center">
   <strong><a href="https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/">🌐 Official Website</a></strong> •
-  <strong><a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/latest">⬇ Download Latest (v0.8.2)</a></strong> •
+  <strong><a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/latest">⬇ Download Latest (v0.8.3)</a></strong> •
   <a href="CONTRIBUTING.md">Contributing</a> •
   <a href="SECURITY.md">Security</a>
 </p>
@@ -53,7 +53,7 @@
 
 ---
 
-## Key Features (`v0.8.2`)
+## Key Features (`v0.8.3`)
 
 | Area | Highlights |
 | :--- | :--- |
@@ -76,17 +76,17 @@ Grab the ready-to-install packages from **[GitHub Releases](https://github.com/d
 Release binaries built via GitHub Actions target **`ubuntu-22.04` (`glibc 2.35`)** and **`windows-latest` (`x64`)**, supporting **Windows 10/11, Debian 12+, Ubuntu 22.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, Kali, Arch Linux, Manjaro, EndeavourOS, CachyOS, Fedora, and openSUSE**.
 
 ### Windows 10 / 11 (x64)
-- **All-in-One Installer (recommended):** Download and run **`IDM-RS-0.8.2-Setup-x64.exe`** (bundles `ffmpeg.exe` + `yt-dlp.exe`; installs to `%LOCALAPPDATA%\Programs\IDM-RS` — no admin prompt required; creates Desktop + Start Menu shortcuts, registers Firefox manifest, and includes an uninstaller).
-- **Portable ZIP:** Extract **`idm-rs-0.8.2-windows-x64.zip`** and double-click `idm-rs.exe` (includes `bin\ffmpeg.exe` &amp; `bin\yt-dlp.exe`, no black console window).
+- **All-in-One Installer (recommended):** Download and run **`IDM-RS-0.8.3-Setup-x64.exe`** (bundles `ffmpeg.exe` + `yt-dlp.exe`; installs to `%LOCALAPPDATA%\Programs\IDM-RS` — no admin prompt required; creates Desktop + Start Menu shortcuts, registers Firefox manifest, and includes an uninstaller).
+- **Portable ZIP:** Extract **`idm-rs-0.8.3-windows-x64.zip`** and double-click `idm-rs.exe` (includes `bin\ffmpeg.exe` &amp; `bin\yt-dlp.exe`, no black console window).
 - **Browser Extension (Manual Setup — prompted automatically on first launch):**
   1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`) → enable **Developer mode** → click **Load unpacked** → select the `extension\` folder shown in the popup.
   2. Copy the shown **Extension ID**, paste it into IDM-RS's **Connect Browser Extension** popup, and click **Connect Browser** *(no PowerShell command needed!)*.
   3. For **Firefox**, open `about:debugging` → **This Firefox** → **Load Temporary Add-on** → select `extension\manifest.firefox.json`.
-- **Debug Build:** Download **`idm-rs-0.8.2-windows-x64-debug.zip`** (keeps the console open and includes `.pdb` symbols for bug reports).
+- **Debug Build:** Download **`idm-rs-0.8.3-windows-x64-debug.zip`** (keeps the console open and includes `.pdb` symbols for bug reports).
 
 ### Debian / Ubuntu / Zorin OS / Linux Mint / Pop!_OS / Kali (`.deb`)
 ```bash
-sudo apt install ./idm-rs_0.8.2_amd64.deb
+sudo apt install ./idm-rs_0.8.3_amd64.deb
 ```
 Bundled `ffmpeg` and `yt-dlp` install cleanly into `/usr/lib/idm-rs/bin/` without conflicting with system packages. Launch **IDM-RS** and follow the automatic **Connect Browser Extension** popup: load `/usr/share/idm-rs/extension` manually, then paste the Extension ID into the popup and click **Connect Browser**.
 
@@ -97,24 +97,24 @@ makepkg -si
 ```
 Option B — all-in-one universal tarball (no Rust required):
 ```bash
-tar -xzf idm-rs-0.8.2-linux-x86_64.tar.gz
-cd idm-rs-0.8.2-linux-x86_64
+tar -xzf idm-rs-0.8.3-linux-x86_64.tar.gz
+cd idm-rs-0.8.3-linux-x86_64
 ./install.sh
 ```
 
 ### Fedora / openSUSE / All Other Linux Distributions
 ```bash
-tar -xzf idm-rs-0.8.2-linux-x86_64.tar.gz
-cd idm-rs-0.8.2-linux-x86_64
+tar -xzf idm-rs-0.8.3-linux-x86_64.tar.gz
+cd idm-rs-0.8.3-linux-x86_64
 ./install.sh
 ```
 Launch **IDM-RS** and follow the **Connect Browser Extension** popup (or run `./install.sh --chrome-ext-id <YOUR_EXTENSION_ID>`).
 
 ### Linux Debug Build (For Bug Reports &amp; Stack Traces)
-Download `idm-rs-0.8.2-linux-x86_64-debug.tar.gz` from Releases:
+Download `idm-rs-0.8.3-linux-x86_64-debug.tar.gz` from Releases:
 ```bash
-tar -xzf idm-rs-0.8.2-linux-x86_64-debug.tar.gz
-cd idm-rs-0.8.2-linux-x86_64-debug
+tar -xzf idm-rs-0.8.3-linux-x86_64-debug.tar.gz
+cd idm-rs-0.8.3-linux-x86_64-debug
 RUST_BACKTRACE=1 ./bin/idm-rs
 ```
 
@@ -181,8 +181,8 @@ Generates `dist/` containing `.deb`, universal `.tar.gz`, debug `.tar.gz`, Arch 
 ### Automated GitHub Releases (Linux &amp; Windows)
 Pushing any version tag matching `v*` triggers `.github/workflows/release.yml`, which builds **both** `ubuntu-22.04` (glibc 2.35) and `windows-latest` (native MSVC `.exe` + Inno Setup installer) and publishes all assets to GitHub Releases:
 ```bash
-git tag v0.8.2
-git push origin main v0.8.2
+git tag v0.8.3
+git push origin main v0.8.3
 ```
 
 ---
