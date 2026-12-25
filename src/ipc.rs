@@ -23,6 +23,11 @@ pub fn endpoint_file_path() -> PathBuf {
 }
 
 #[cfg(windows)]
+pub fn socket_path() -> PathBuf {
+    endpoint_file_path()
+}
+
+#[cfg(windows)]
 pub fn read_windows_endpoint() -> Option<(u16, String)> {
     let content = fs::read_to_string(endpoint_file_path()).ok()?;
     let mut lines = content.lines();

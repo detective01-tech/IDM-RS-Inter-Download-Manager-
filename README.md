@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.8.0-blue?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v0.8.1-blue?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/built%20with-Rust-orange?style=flat-square&logo=rust" alt="Rust" />
   <img src="https://img.shields.io/badge/UI-egui%20%2F%20eframe-2b8a3e?style=flat-square" alt="egui/eframe" />
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20x64-informational?style=flat-square" alt="Linux & Windows" />
@@ -44,7 +44,7 @@
 
 ---
 
-## Key Features (`v0.8.0`)
+## Key Features (`v0.8.1`)
 
 | Area | Highlights |
 | :--- | :--- |
@@ -65,8 +65,8 @@ Grab the ready-to-install packages from **[GitHub Releases](https://github.com/d
 Release binaries built via GitHub Actions target **`ubuntu-22.04` (`glibc 2.35`)**, supporting **Debian 12+, Ubuntu 22.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, Kali, Arch Linux, Manjaro, EndeavourOS, CachyOS, Fedora, and openSUSE**.
 
 ### Windows 10 / 11 (x64)
-- **One-click Installer (`.exe`):** Download and run **`IDM-RS-0.8.0-Setup-x64.exe`** (installs to `%LOCALAPPDATA%\Programs\IDM-RS` — no administrator prompt required, creates Desktop + Start Menu shortcuts, registers Firefox host manifest, and includes an uninstaller).
-- **Portable ZIP:** Extract **`idm-rs-0.8.0-windows-x64.zip`** and double-click `idm-rs.exe` (no black console window!).
+- **One-click Installer (`.exe`):** Download and run **`IDM-RS-0.8.1-Setup-x64.exe`** (installs to `%LOCALAPPDATA%\Programs\IDM-RS` — no administrator prompt required, creates Desktop + Start Menu shortcuts, registers Firefox host manifest, and includes an uninstaller).
+- **Portable ZIP:** Extract **`idm-rs-0.8.1-windows-x64.zip`** and double-click `idm-rs.exe` (no black console window!).
 - **Connect Chrome / Brave / Edge / Vivaldi:**
   1. Open `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select the `extension\` folder inside your install folder.
   2. Run:
@@ -74,11 +74,11 @@ Release binaries built via GitHub Actions target **`ubuntu-22.04` (`glibc 2.35`)
      powershell -ExecutionPolicy Bypass -File setup-browser.ps1 -ChromeExtId <YOUR_EXTENSION_ID>
      ```
      *(This also downloads the latest `yt-dlp.exe` into `%LOCALAPPDATA%\idm-rs\bin\yt-dlp.exe`.)*
-- **Debug Build:** Download **`idm-rs-0.8.0-windows-x64-debug.zip`** (keeps the console open and includes `.pdb` symbols for bug reports).
+- **Debug Build:** Download **`idm-rs-0.8.1-windows-x64-debug.zip`** (keeps the console open and includes `.pdb` symbols for bug reports).
 
 ### Debian / Ubuntu / Zorin OS / Linux Mint / Pop!_OS / Kali (`.deb`)
 ```bash
-sudo apt install ./idm-rs_0.8.0_amd64.deb
+sudo apt install ./idm-rs_0.8.1_amd64.deb
 ```
 To connect Chrome / Brave / Edge / Chromium / Vivaldi:
 1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
@@ -96,15 +96,15 @@ makepkg -si
 ```
 Option B — universal pre-built tarball (no Rust required):
 ```bash
-tar -xzf idm-rs-0.8.0-linux-x86_64.tar.gz
-cd idm-rs-0.8.0-linux-x86_64
+tar -xzf idm-rs-0.8.1-linux-x86_64.tar.gz
+cd idm-rs-0.8.1-linux-x86_64
 ./install.sh
 ```
 
 ### Fedora / openSUSE / All Other Linux Distributions
 ```bash
-tar -xzf idm-rs-0.8.0-linux-x86_64.tar.gz
-cd idm-rs-0.8.0-linux-x86_64
+tar -xzf idm-rs-0.8.1-linux-x86_64.tar.gz
+cd idm-rs-0.8.1-linux-x86_64
 ./install.sh
 ```
 After loading the `extension/` folder in Chrome/Brave/Edge, register your ID with:
@@ -113,10 +113,10 @@ After loading the `extension/` folder in Chrome/Brave/Edge, register your ID wit
 ```
 
 ### Linux Debug Build (For Bug Reports &amp; Stack Traces)
-Download `idm-rs-0.8.0-linux-x86_64-debug.tar.gz` from Releases:
+Download `idm-rs-0.8.1-linux-x86_64-debug.tar.gz` from Releases:
 ```bash
-tar -xzf idm-rs-0.8.0-linux-x86_64-debug.tar.gz
-cd idm-rs-0.8.0-linux-x86_64-debug
+tar -xzf idm-rs-0.8.1-linux-x86_64-debug.tar.gz
+cd idm-rs-0.8.1-linux-x86_64-debug
 RUST_BACKTRACE=1 ./bin/idm-rs
 ```
 
@@ -186,8 +186,8 @@ Generates `dist/` containing `.deb`, universal `.tar.gz`, debug `.tar.gz`, Arch 
 ### Automated GitHub Releases (Linux &amp; Windows)
 Pushing any version tag matching `v*` triggers `.github/workflows/release.yml`, which builds **both** `ubuntu-22.04` (glibc 2.35) and `windows-latest` (native MSVC `.exe` + Inno Setup installer) and publishes all assets to GitHub Releases:
 ```bash
-git tag v0.8.0
-git push origin main v0.8.0
+git tag v0.8.1
+git push origin main v0.8.1
 ```
 
 ---

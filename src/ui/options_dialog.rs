@@ -271,14 +271,18 @@ impl OptionsDialog {
                             }
                         });
                         if !ytdlp_available() || !ffmpeg_available() {
-                            ui.colored_label(
-                                theme::TEXT_MUTED,
-                                "Install with: sudo apt install -y yt-dlp ffmpeg",
-                            );
+                            #[cfg(windows)]
+                            let tip = "Install with: winget install yt-dlp.yt-dlp Gyan.FFmpeg (or run setup-browser.ps1)";
+                            #[cfg(not(windows))]
+                            let tip = "Install with: sudo apt install -y ffmpeg (yt-dlp auto-updates via ./install.sh)";
+                            ui.colored_label(theme::TEXT_MUTED, tip);
                         }
                         ui.add_space(8.0);
                         ui.strong("Browser Extension Setup:");
                         ui.label("1. Chrome/Brave/Edge: Open chrome://extensions -> Developer mode -> Load unpacked -> select the extension/ folder.");
+                        #[cfg(windows)]
+                        ui.label("2. Copy the Extension ID and run: setup-browser.ps1 -ChromeExtId <YOUR_ID>");
+                        #[cfg(not(windows))]
                         ui.label("2. Copy the Extension ID and run: ./install.sh --chrome-ext-id <YOUR_ID>");
                         ui.label("3. Firefox: Open about:debugging -> Load Temporary Add-on -> select extension/manifest.firefox.json");
                     }
