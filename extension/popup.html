@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>IDM-RS</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <img src="icons/icon48.png" width="22" height="22" alt="IDM-RS" />
+    <span>IDM-RS Integration</span>
+    <span id="status-dot" class="dot offline"></span>
+  </div>
+
+  <div class="status-line" id="status-text">Checking IDM-RS connection...</div>
+
+  <div class="section">
+    <label class="toggle">
+      <input type="checkbox" id="chk-capture" />
+      <span>Capture browser downloads</span>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="chk-panel" />
+      <span>Show "Download this video" panel</span>
+    </label>
+  </div>
+
+  <div class="section" id="yt-section" style="display:none;">
+    <div class="sec-title">This Video Page</div>
+    <div class="btn-row">
+      <button id="btn-yt-best">Best MP4</button>
+      <button id="btn-yt-2160">4K 2160p</button>
+    </div>
+    <div class="btn-row" style="margin-top:4px;">
+      <button id="btn-yt-1080">1080p HD</button>
+      <button id="btn-yt-720">720p HD</button>
+    </div>
+    <div class="btn-row" style="margin-top:4px;">
+      <button id="btn-yt-mp3">Audio MP3</button>
+      <button id="btn-yt-m4a">Audio M4A</button>
+    </div>
+  </div>
+
+  <div class="section" id="media-section">
+    <div class="sec-title">Detected Media on Tab</div>
+    <div id="media-list" class="media-list">
+      <div class="muted">No direct media streams detected yet.</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <button id="btn-open">Open IDM-RS</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

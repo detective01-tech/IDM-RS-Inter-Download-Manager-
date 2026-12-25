@@ -1,0 +1,145 @@
+.idmrs-panel {
+  position: fixed;
+  z-index: 2147483646;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 12px;
+  background: linear-gradient(180deg, rgba(250, 252, 255, 0.94) 0%, rgba(226, 236, 248, 0.94) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #142238;
+  border: 1px solid rgba(92, 128, 174, 0.72);
+  border-radius: 8px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  user-select: none;
+  overflow: visible;
+  opacity: 0.84;
+  transition: opacity 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.idmrs-panel:hover,
+.idmrs-panel.idmrs-hover,
+.idmrs-panel.idmrs-open {
+  opacity: 1;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+}
+
+.idmrs-btn-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 7px 0 0 7px;
+  color: #12243c;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.idmrs-btn-main:hover {
+  background: rgba(34, 118, 224, 0.14);
+}
+
+.idmrs-arrow-icon {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #38c452 0%, #1c9636 100%);
+  position: relative;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.idmrs-arrow-icon::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 4.5px;
+  width: 0;
+  height: 0;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-top: 5px solid #ffffff;
+}
+
+.idmrs-btn-drop,
+.idmrs-btn-close {
+  background: transparent;
+  border: none;
+  border-left: 1px solid rgba(140, 168, 200, 0.6);
+  color: #324c6c;
+  padding: 5px 7px;
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.idmrs-btn-close {
+  border-radius: 0 7px 7px 0;
+  padding: 5px 8px;
+}
+
+.idmrs-btn-drop:hover,
+.idmrs-btn-close:hover {
+  background: rgba(34, 118, 224, 0.16);
+}
+
+.idmrs-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 215px;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(120, 146, 178, 0.7);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  z-index: 2147483647;
+  padding: 4px;
+}
+
+.idmrs-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #18202c;
+  cursor: pointer;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+.idmrs-menu-item:hover {
+  background: #1a73e8;
+  color: #ffffff;
+}
+
+.idmrs-menu-sep {
+  height: 1px;
+  background: #e1e6ee;
+  margin: 4px 6px;
+}
+
+.idmrs-toast {
+  position: fixed;
+  top: 72px;
+  right: 18px;
+  z-index: 2147483647;
+  background: #1868c4;
+  color: #ffffff;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
