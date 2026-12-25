@@ -17,8 +17,14 @@ while [ $# -gt 0 ]; do
 done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BIN_SRC="$SCRIPT_DIR/target/release/idm-rs"
-HOST_SRC="$SCRIPT_DIR/target/release/idm-rs-host"
+# Prefer prebuilt binaries when running from a downloaded release tarball
+if [ -f "$SCRIPT_DIR/bin/idm-rs" ] && [ -f "$SCRIPT_DIR/bin/idm-rs-host" ]; then
+  BIN_SRC="$SCRIPT_DIR/bin/idm-rs"
+  HOST_SRC="$SCRIPT_DIR/bin/idm-rs-host"
+else
+  BIN_SRC="$SCRIPT_DIR/target/release/idm-rs"
+  HOST_SRC="$SCRIPT_DIR/target/release/idm-rs-host"
+fi
 ICON_SRC="$SCRIPT_DIR/assets/idm-rs.svg"
 ICON_PNG_SRC="$SCRIPT_DIR/assets/idm-rs.png"
 
@@ -45,15 +51,17 @@ if [ -f "$ICON_PNG_SRC" ]; then
   install -m 644 "$ICON_PNG_SRC" "$ICON_PNG_DIR/idm-rs.png"
 fi
 
-# Install/update official latest yt-dlp in ~/.local/bin (Ubuntu apt version is often stale and triggers YouTube 403!)
-echo "Checking/updating yt-dlp in $BIN_DIR/yt-dlp..."
-if curl -4 -sSfL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "$BIN_DIR/yt-dlp.tmp"; then
-  chmod 755 "$BIN_DIR/yt-dlp.tmp"
-  mv "$BIN_DIR/yt-dlp.tmp" "$BIN_DIR/yt-dlp"
-  echo "  yt-dlp updated to $("$BIN_DIR/yt-dlp" --version)"
-else
-  rm -f "$BIN_DIR/yt-dlp.tmp"
-  echo "  Warning: could not fetch latest yt-dlp (offline?). Keeping existing binary if present."
+# Install/update official latest yt-dlp in ~/.local/bin (distro apt versions are often stale and trigger YouTube 403!)
+if command -v curl >/dev/null 2>&1; then
+  echo "Checking/updating yt-dlp in $BIN_DIR/yt-dlp..."
+  if curl -4 -sSfL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "$BIN_DIR/yt-dlp.tmp"; then
+    chmod 755 "$BIN_DIR/yt-dlp.tmp"
+    mv "$BIN_DIR/yt-dlp.tmp" "$BIN_DIR/yt-dlp"
+    echo "  yt-dlp updated to $("$BIN_DIR/yt-dlp" --version)"
+  else
+    rm -f "$BIN_DIR/yt-dlp.tmp"
+    echo "  Warning: could not fetch latest yt-dlp (offline?). Keeping existing binary if present."
+  fi
 fi
 
 cat > "$APP_DIR/idm-rs.desktop" <<EOF

@@ -1,3 +1,4 @@
 /target/
+/dist/
 *.idmpart
 .DS_Store
