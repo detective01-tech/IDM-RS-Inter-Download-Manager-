@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/sitemap.xml

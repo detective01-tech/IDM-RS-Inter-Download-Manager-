@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — IDM-RS Official Website &amp; Desktop App</title>
+  <meta name="description" content="Privacy Policy covering the IDM-RS desktop download manager (zero telemetry, local storage only) and the IDM-RS official website (GitHub Pages hosting & optional Google AdSense disclosures)." />
+  <link rel="icon" type="image/png" href="images/idm-rs.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="./">
+        <img src="images/idm-rs.png" alt="IDM-RS Logo" width="34" height="34" />
+        <span>IDM-RS</span>
+      </a>
+      <div class="nav-actions">
+        <button class="icon-btn" data-theme-toggle aria-label="Toggle dark mode">☾</button>
+        <a class="btn btn-outline btn-sm" href="./">← Back Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-content">
+    <article class="page-card">
+      <h1>Privacy Policy</h1>
+      <p><strong>Last updated:</strong> December 25, 2026</p>
+      <p>This Privacy Policy explains how <strong>IDM-RS</strong> (maintained by <strong>detective01-tech</strong>) handles information on both our <strong>desktop application</strong> and this <strong>official website</strong>.</p>
+
+      <h2>1. IDM-RS Desktop Application &amp; Browser Extension</h2>
+      <ul>
+        <li><strong>Zero telemetry:</strong> IDM-RS does not collect, track, sell, or transmit analytics, browsing history, downloaded URLs, or personal data to us or any third party.</li>
+        <li><strong>Local storage only:</strong> Your download list, queue schedules, and settings are stored solely on your own computer in <code>~/.local/share/idm-rs/state.json</code> (Linux) or <code>%LOCALAPPDATA%\idm-rs\state.json</code> (Windows).</li>
+        <li><strong>Local browser bridge:</strong> The browser extension sends download URLs and optional cookies only to the IDM-RS process running locally on your machine via a user-restricted Unix socket (<code>0600</code>) or token-authenticated loopback port (<code>127.0.0.1</code>).</li>
+        <li><strong>Network requests:</strong> The app only connects to servers you choose to download from, plus GitHub Releases when you explicitly click <strong>Update yt-dlp</strong>.</li>
+      </ul>
+
+      <h2>2. Official Website &amp; Hosting</h2>
+      <p>This website is hosted on <strong>GitHub Pages</strong>. When you visit the site, GitHub may process standard web server log data (such as IP address and browser user-agent) for security and reliability. See GitHub's privacy documentation for details.</p>
+      <p>Your browser's JavaScript fetches release metadata directly from the public GitHub Releases API to display the latest version, file sizes, and download counts.</p>
+
+      <h2>3. Advertising &amp; Cookies (Google AdSense)</h2>
+      <p>To help cover domain, maintenance, and future code-signing costs, this website may display ads served by <strong>Google AdSense</strong> once activated. When ads are enabled:</p>
+      <ul>
+        <li>Third-party vendors, including Google, may use cookies to serve ads based on a user's prior visits to this website or other websites.</li>
+        <li>Google's use of advertising cookies enables it and its partners to serve ads based on visits to this site and/or other sites on the Internet.</li>
+        <li>You may opt out of personalized advertising anytime by visiting <a href="https://adssettings.google.com/" target="_blank" rel="noopener">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener">aboutads.info</a>.</li>
+      </ul>
+      <p>The IDM-RS <strong>desktop app itself never displays ads</strong>.</p>
+
+      <h2>4. Local Preferences</h2>
+      <p>This website saves your Light / Dark theme preference in your browser's <code>localStorage</code> under the key <code>idmrs-theme</code>.</p>
+
+      <h2>5. Contact</h2>
+      <p>Questions about privacy? Reach out via our <a href="contact.html">Contact &amp; Support</a> page or open an inquiry on <a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/issues" target="_blank" rel="noopener">GitHub Issues</a>.</p>
+    </article>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
