@@ -1,0 +1,64 @@
+name: Bug Report
+description: Report a bug or crash in IDM-RS
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! For security vulnerabilities, please use [SECURITY.md](../../blob/main/SECURITY.md) instead of a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: IDM-RS Version
+      placeholder: e.g. v0.8.2
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11 (x64)
+        - Windows 10 (x64)
+        - Ubuntu / Zorin OS / Linux Mint / Pop!_OS
+        - Debian / Kali Linux
+        - Arch Linux / Manjaro / EndeavourOS
+        - Fedora / openSUSE
+        - Other Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: Install Method
+      options:
+        - Windows Setup .exe
+        - Windows Portable .zip
+        - Linux .deb
+        - Linux universal .tar.gz
+        - Arch PKGBUILD
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug logs / screenshots (optional)
+      description: Output from the debug build (`RUST_BACKTRACE=1 ./bin/idm-rs`) or screenshots.

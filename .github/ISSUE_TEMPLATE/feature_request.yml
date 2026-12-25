@@ -1,0 +1,27 @@
+name: Feature Request
+description: Suggest a new feature or improvement for IDM-RS
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow or gap you ran into.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you'd like it to behave (mention classic IDM behavior if relevant).
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Target Platform
+      options:
+        - Both Linux & Windows
+        - Linux only
+        - Windows only
+        - Browser Extension

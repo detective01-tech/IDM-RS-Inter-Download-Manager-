@@ -10,10 +10,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-v0.8.2-blue?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License" />
   <img src="https://img.shields.io/badge/built%20with-Rust-orange?style=flat-square&logo=rust" alt="Rust" />
   <img src="https://img.shields.io/badge/UI-egui%20%2F%20eframe-2b8a3e?style=flat-square" alt="egui/eframe" />
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20x64-informational?style=flat-square" alt="Linux & Windows" />
   <img src="https://img.shields.io/badge/browsers-Chrome%20%7C%20Brave%20%7C%20Edge%20%7C%20Firefox-5c7cfa?style=flat-square" alt="Browsers" />
+  <img src="https://img.shields.io/github/downloads/detective01-tech/IDM-RS-Inter-Download-Manager-/total?style=flat-square&color=purple" alt="Downloads" />
 </p>
 
 <p align="center">
@@ -192,4 +194,32 @@ git push origin main v0.8.2
   ```bash
   ./uninstall.sh
   ```
-*(Your download history and settings remain at `~/.local/share/idm-rs/state.json` unless you remove them manually.)*
+- Installed on Windows via `Setup-x64.exe`: uninstall cleanly from **Windows Settings → Apps → IDM-RS**.
+
+*(Your download history and settings remain at `~/.local/share/idm-rs/state.json` on Linux or `%LOCALAPPDATA%\idm-rs\state.json` on Windows unless you remove them manually.)*
+
+---
+
+## Author &amp; Contributing
+
+Created and maintained by **[detective01-tech](https://github.com/detective01-tech)**.
+
+Contributions, bug reports, feature requests, and distro packaging improvements are welcome!
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request.
+- Use the issue templates for [Bug Reports](.github/ISSUE_TEMPLATE/bug_report.yml) and [Feature Requests](.github/ISSUE_TEMPLATE/feature_request.yml).
+
+## Security
+
+- Please **do not** report security vulnerabilities in public issues — follow [SECURITY.md](SECURITY.md) to submit a private GitHub Security Advisory.
+- Always verify pre-built downloads with `SHA256SUMS.txt` (Linux) or `SHA256SUMS-windows.txt` (Windows).
+- Zero telemetry, zero tracking, modern TLS via `rustls`, user-scoped IPC (`0600` Unix socket on Linux, token-authenticated loopback TCP on Windows).
+
+## License
+
+- **IDM-RS source code:** [MIT License](LICENSE) — © 2026 [detective01-tech](https://github.com/detective01-tech).
+- **Bundled third-party binaries** (in all-in-one release packages): unmodified standalone `ffmpeg` (GPLv3 static build via BtbN/FFmpeg-Builds) and `yt-dlp` (The Unlicense). See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+## Official Repository Metadata &amp; Topics
+
+- **Description:** *Fast, pure-Rust recreation of classic Windows Internet Download Manager (IDM) for Linux &amp; Windows — multi-connection segmented downloads, YouTube/streaming video &amp; audio (4K/MP3), browser extension, scheduler, site grabber, and all-in-one installers with bundled ffmpeg &amp; yt-dlp.*
+- **Topics:** `rust`, `download-manager`, `idm`, `internet-download-manager`, `linux`, `windows`, `egui`, `eframe`, `tokio`, `yt-dlp`, `ffmpeg`, `browser-extension`, `chrome-extension`, `firefox-extension`, `multi-connection`, `downloader`, `cross-platform`, `open-source`
