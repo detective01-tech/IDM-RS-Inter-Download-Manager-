@@ -1,4 +1,4 @@
-name: Release Linux Packages
+name: Release Linux & Windows Packages
 
 on:
   push:
@@ -55,6 +55,72 @@ jobs:
       - name: Package .deb, universal .tar.gz, debug .tar.gz, PKGBUILD, and checksums
         run: bash scripts/build-release.sh --skip-build --with-debug
 
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-assets
+          path: dist/*
+
+  build-windows:
+    name: Build Windows x64 (Installer .exe + Portable .zip + Debug .zip)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Ensure Inno Setup is installed
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -and -not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Run unit tests
+        run: cargo test --locked
+
+      - name: Build Windows release & debug binaries
+        run: |
+          cargo build --release --locked
+          cargo build --locked
+
+      - name: Package Setup .exe, portable .zip, debug .zip, and checksums
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -SkipBuild -WithDebug
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-assets
+          path: dist/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-release-assets
+          path: release-assets
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release-assets
+          path: release-assets
+
       - name: Determine release tag
         id: meta
         run: |
@@ -73,23 +139,24 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: "IDM-RS ${{ steps.meta.outputs.tag }} (Linux x86_64)"
+          name: "IDM-RS ${{ steps.meta.outputs.tag }} (Linux & Windows)"
           generate_release_notes: true
-          files: |
-            dist/idm-rs_${{ steps.meta.outputs.version }}_amd64.deb
-            dist/idm-rs-${{ steps.meta.outputs.version }}-linux-x86_64.tar.gz
-            dist/idm-rs-${{ steps.meta.outputs.version }}-linux-x86_64-debug.tar.gz
-            dist/PKGBUILD
-            dist/SHA256SUMS.txt
+          files: release-assets/*
           body: |
-            ### Pre-built Linux packages (built on Ubuntu 22.04 / glibc 2.35 for broad compatibility)
+            ### Pre-built binaries for **Linux x86_64** (`ubuntu-22.04` / glibc 2.35) & **Windows x64**
 
-            Works across **Debian 12+, Ubuntu 22.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, Kali, Arch Linux, Manjaro, EndeavourOS, Fedora, openSUSE**, and more — no Rust or source clone required!
+            No Rust or source clone required!
+
+            #### Windows 10 / 11 (x64)
+            - **Installer (recommended):** Download and run **`IDM-RS-${{ steps.meta.outputs.version }}-Setup-x64.exe`** (no admin prompt required; adds Start Menu + Desktop shortcuts and Firefox host manifest).
+            - **Portable ZIP:** Extract **`idm-rs-${{ steps.meta.outputs.version }}-windows-x64.zip`** and double-click `idm-rs.exe`.
+            - **Connect Chrome / Brave / Edge / Vivaldi:** Run `setup-browser.ps1 -ChromeExtId <YOUR_EXTENSION_ID>` after loading the `extension\` folder in `chrome://extensions` (also installs the latest `yt-dlp.exe`).
+            - **Debug Build:** **`idm-rs-${{ steps.meta.outputs.version }}-windows-x64-debug.zip`** (console output + `.pdb` symbols for bug reports).
 
             #### Debian / Ubuntu / Zorin OS / Linux Mint / Pop!_OS / Kali
             ```bash
             sudo apt install ./idm-rs_${{ steps.meta.outputs.version }}_amd64.deb
-            # Register browser extension ID (after loading /usr/share/idm-rs/extension in Chrome/Brave/Edge):
+            # Connect Chrome/Brave/Edge (after loading /usr/share/idm-rs/extension):
             idm-rs-setup-browser --chrome-ext-id <YOUR_EXTENSION_ID>
             ```
 
@@ -99,14 +166,14 @@ jobs:
             cd idm-rs-${{ steps.meta.outputs.version }}-linux-x86_64
             ./install.sh
             ```
-            Arch users can also install via the attached `PKGBUILD` (`makepkg -si`).
+            Arch users can also build via the attached `PKGBUILD` (`makepkg -si`).
 
-            #### Debug build (for bug reports / stack traces)
+            #### Linux Debug Build
             ```bash
             tar -xzf idm-rs-${{ steps.meta.outputs.version }}-linux-x86_64-debug.tar.gz
             cd idm-rs-${{ steps.meta.outputs.version }}-linux-x86_64-debug
             RUST_BACKTRACE=1 ./bin/idm-rs
             ```
 
-            #### Optional (for YouTube/streaming video & audio + MP3 conversion)
-            Install `ffmpeg` and latest `yt-dlp` (or run `./install.sh` / `idm-rs-setup-browser`, which automatically fetches the latest `yt-dlp` into `~/.local/bin/yt-dlp`).
+            #### Optional (YouTube / Streaming Video & Audio + MP3 conversion)
+            Install `ffmpeg` for merging high-res video+audio streams and MP3 conversion. `yt-dlp` is fetched automatically by `install.sh`, `idm-rs-setup-browser`, and `setup-browser.ps1`.

@@ -42,24 +42,82 @@ pub fn is_video_site_url(raw_url: &str) -> bool {
         || matches_domain("soundcloud.com")
 }
 
+fn hidden_command(bin: &Path) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut cmd = Command::new(bin);
+    #[cfg(windows)]
+    {
+        // CREATE_NO_WINDOW: prevents flashing console windows for yt-dlp.exe / ffmpeg.exe
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
+}
+
 pub fn find_binary(name: &str) -> Option<PathBuf> {
-    // Prefer user-installed ~/.local/bin FIRST so an up-to-date yt-dlp overrides stale apt versions.
-    if let Some(home) = dirs::home_dir() {
-        let candidate = home.join(".local/bin").join(name);
+    #[cfg(windows)]
+    let exe_name = if name.ends_with(".exe") {
+        name.to_string()
+    } else {
+        format!("{name}.exe")
+    };
+    #[cfg(not(windows))]
+    let exe_name = name.to_string();
+
+    // Check alongside the IDM-RS executable first (portable/bundled installs)
+    if let Ok(self_exe) = std::env::current_exe() {
+        if let Some(dir) = self_exe.parent() {
+            let candidate = dir.join(&exe_name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+            let nested = dir.join("bin").join(&exe_name);
+            if nested.is_file() {
+                return Some(nested);
+            }
+        }
+    }
+
+    // Prefer user-local bin FIRST so an up-to-date yt-dlp overrides stale system versions.
+    #[cfg(windows)]
+    if let Some(local) = dirs::data_local_dir() {
+        let candidate = local.join("idm-rs").join("bin").join(&exe_name);
         if candidate.is_file() {
             return Some(candidate);
         }
     }
+    #[cfg(not(windows))]
+    if let Some(home) = dirs::home_dir() {
+        let candidate = home.join(".local/bin").join(&exe_name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+
     if let Ok(path_var) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_var) {
-            let candidate = dir.join(name);
+            let candidate = dir.join(&exe_name);
             if candidate.is_file() {
                 return Some(candidate);
             }
         }
     }
+
+    #[cfg(windows)]
+    {
+        if let Some(home) = dirs::home_dir() {
+            let scoop = home.join("scoop").join("shims").join(&exe_name);
+            if scoop.is_file() {
+                return Some(scoop);
+            }
+        }
+        let choco = PathBuf::from(r"C:\ProgramData\chocolatey\bin").join(&exe_name);
+        if choco.is_file() {
+            return Some(choco);
+        }
+    }
+    #[cfg(not(windows))]
     for extra in ["/usr/local/bin", "/usr/bin", "/snap/bin"] {
-        let candidate = PathBuf::from(extra).join(name);
+        let candidate = PathBuf::from(extra).join(&exe_name);
         if candidate.is_file() {
             return Some(candidate);
         }
@@ -367,7 +425,7 @@ async fn resolve_media_json(
     format: MediaFormat,
     has_ffmpeg: bool,
 ) -> Option<ResolvedMedia> {
-    let out = Command::new(ytdlp_bin)
+    let out = hidden_command(ytdlp_bin)
         .arg("-J")
         .arg("--no-warnings")
         .arg("--no-playlist")
@@ -901,7 +959,7 @@ async fn download_direct_streams_segmented(
             mime_type: None,
             file_name: Some(target_name.to_string()),
         }));
-        let out = Command::new(ffmpeg_bin)
+        let out = hidden_command(&ffmpeg_bin)
             .args(["-y", "-loglevel", "error", "-i"])
             .arg(&temp_files[0])
             .arg("-i")
@@ -933,7 +991,7 @@ async fn download_direct_streams_segmented(
             mime_type: None,
             file_name: Some(target_name.to_string()),
         }));
-        let out = Command::new(ffmpeg_bin)
+        let out = hidden_command(&ffmpeg_bin)
             .args(["-y", "-loglevel", "error", "-i"])
             .arg(&temp_files[0])
             .args(["-vn", "-c:a", "libmp3lame", "-b:a", "320k"])
@@ -1020,7 +1078,7 @@ async fn run_ytdlp_fallback(
         file_name: (!task.file_name.trim().is_empty()).then(|| task.file_name.clone()),
     }));
 
-    let mut cmd = Command::new(ytdlp_bin);
+    let mut cmd = hidden_command(&ytdlp_bin);
     cmd.arg("--no-warnings")
         .arg("--no-playlist")
         .arg("--continue")

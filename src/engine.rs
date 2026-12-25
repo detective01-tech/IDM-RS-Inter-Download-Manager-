@@ -13,7 +13,41 @@ use reqwest::header::{
 use reqwest::{Client, Proxy, StatusCode};
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
+#[cfg(unix)]
 use std::os::unix::fs::FileExt;
+#[cfg(windows)]
+use std::os::windows::fs::FileExt;
+use std::path::Path;
+
+fn write_at_all(file: &File, buf: &[u8], offset: u64) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        file.write_all_at(buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        let mut written = 0usize;
+        while written < buf.len() {
+            let n = file.seek_write(&buf[written..], offset + written as u64)?;
+            if n == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "failed to write whole buffer",
+                ));
+            }
+            written += n;
+        }
+        Ok(())
+    }
+}
+
+fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    if to.exists() {
+        let _ = fs::remove_file(to);
+    }
+    fs::rename(from, to)
+}
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -555,7 +589,7 @@ async fn run_download_impl(
     if total_size == Some(0) {
         let _ = file.sync_all();
         drop(file);
-        let _ = fs::rename(&part_path, &final_path);
+        let _ = replace_file(&part_path, &final_path);
         let snap = ProgressSnapshot {
             id: task_id,
             status: DownloadStatus::Complete,
@@ -766,7 +800,7 @@ async fn run_download_impl(
         drop(final_guard);
         drop(file);
 
-        if let Err(e) = fs::rename(&part_path, &final_path) {
+        if let Err(e) = replace_file(&part_path, &final_path) {
             let mut g = shared.lock().await;
             g.status = DownloadStatus::Error;
             g.error_message = Some(format!("Failed to finalize file: {e}"));
@@ -1033,7 +1067,7 @@ fn spawn_segment_worker(
                         };
 
                         if write_len > 0 {
-                            if let Err(e) = file.write_all_at(&chunk[..write_len], write_offset) {
+                            if let Err(e) = write_at_all(&file, &chunk[..write_len], write_offset) {
                                 let msg = format!("Disk write error: {e}");
                                 let mut g = shared.lock().await;
                                 g.segments[seg_idx].status = SegmentStatus::Error(msg.clone());

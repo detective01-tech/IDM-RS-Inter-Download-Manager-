@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IDM-RS Integration Module",
-  "version": "0.7.10",
+  "version": "0.8.0",
   "description": "Captures downloads and YouTube/HTML5 video & audio streams and sends them to IDM-RS on Linux.",
   "browser_specific_settings": {
     "gecko": {

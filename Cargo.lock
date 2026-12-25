@@ -1734,7 +1734,7 @@ dependencies = [
 
 [[package]]
 name = "idm-rs"
-version = "0.7.10"
+version = "0.8.0"
 dependencies = [
  "arboard",
  "chrono",

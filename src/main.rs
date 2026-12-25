@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod classify;
 mod clipboard;
 mod engine;
@@ -17,7 +19,6 @@ mod tests;
 use eframe::egui;
 use manager::DownloadManager;
 use std::io::Write;
-use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 use ui::IdmApp;
@@ -51,10 +52,6 @@ fn parse_cli_args() -> CliArgs {
 /// If another IDM-RS instance is already running (e.g. in --background mode),
 /// ask it to show its main window (or open the passed URL) and exit cleanly.
 fn try_notify_existing_instance(args: &CliArgs) -> bool {
-    let sock = ipc::socket_path();
-    let Ok(mut stream) = UnixStream::connect(&sock) else {
-        return false;
-    };
     let payload = if let Some(url) = &args.initial_url {
         serde_json::json!({
             "action": "add_download",
@@ -65,11 +62,32 @@ fn try_notify_existing_instance(args: &CliArgs) -> bool {
     } else {
         serde_json::json!({ "action": "show_window" })
     };
-    let line = format!("{payload}\n");
-    if stream.write_all(line.as_bytes()).is_ok() && stream.flush().is_ok() {
-        return true;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::net::UnixStream;
+        let sock = ipc::socket_path();
+        let Ok(mut stream) = UnixStream::connect(&sock) else {
+            return false;
+        };
+        let line = format!("{payload}\n");
+        stream.write_all(line.as_bytes()).is_ok() && stream.flush().is_ok()
     }
-    false
+    #[cfg(windows)]
+    {
+        use std::net::{SocketAddr, TcpStream};
+        use std::time::Duration;
+        let Some((port, token)) = ipc::read_windows_endpoint() else {
+            return false;
+        };
+        let addr = SocketAddr::from(([127, 0, 0, 1], port));
+        let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(500)) else {
+            return false;
+        };
+        let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+        let msg = format!("{token}\n{payload}\n");
+        stream.write_all(msg.as_bytes()).is_ok() && stream.flush().is_ok()
+    }
 }
 
 fn main() -> eframe::Result<()> {
