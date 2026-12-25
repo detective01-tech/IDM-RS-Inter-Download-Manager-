@@ -84,7 +84,12 @@ impl IdmApp {
         main_window_visible: bool,
     ) -> Self {
         let mut browser_setup_dialog = BrowserSetupDialog::default();
-        if main_window_visible && !manager.settings.browser_setup_prompted {
+        let host_missing = manager.settings.browser_integration_enabled
+            && !crate::browser_setup::is_browser_host_registered();
+        if main_window_visible
+            && (!manager.settings.browser_setup_prompted
+                || (host_missing && !manager.settings.browser_setup_skip_missing))
+        {
             browser_setup_dialog.show();
         }
         Self {
@@ -2499,14 +2504,16 @@ impl eframe::App for IdmApp {
         }
         if let Some(ev) = self.browser_setup_dialog.render(ctx, &self.manager.rt, &self.manager.settings) {
             match ev {
-                BrowserSetupEvent::Dismissed { mark_prompted } => {
-                    if mark_prompted && !self.manager.settings.browser_setup_prompted {
-                        self.manager.settings.browser_setup_prompted = true;
-                        self.manager.persist_now();
+                BrowserSetupEvent::Dismissed { dont_ask_again } => {
+                    self.manager.settings.browser_setup_prompted = true;
+                    if dont_ask_again {
+                        self.manager.settings.browser_setup_skip_missing = true;
                     }
+                    self.manager.persist_now();
                 }
                 BrowserSetupEvent::Connected(msg) => {
                     self.manager.settings.browser_setup_prompted = true;
+                    self.manager.settings.browser_setup_skip_missing = false;
                     self.manager.persist_now();
                     self.set_toast(msg);
                 }

@@ -744,7 +744,7 @@ fn ytdlp_progress_flags_template_and_multistream_tracking() {
 
 #[test]
 fn browser_extension_id_normalization_and_settings_compat() {
-    use crate::browser_setup::normalize_extension_id;
+    use crate::browser_setup::{is_chromium_host_manifest_valid, normalize_extension_id};
     assert_eq!(
         normalize_extension_id("  IHGPMDKGPHLDOEIDLAPIAHKAGIAFLBKJ  "),
         "ihgpmdkgphldoeidlapiahkagiaflbkj"
@@ -754,10 +754,31 @@ fn browser_extension_id_normalization_and_settings_compat() {
         "ihgpmdkgphldoeidlapiahkagiaflbkj"
     );
 
+    let fake_bin = std::env::temp_dir().join(format!("idmrs_host_test_{}", Uuid::new_v4()));
+    std::fs::write(&fake_bin, b"ok").unwrap();
+    let valid_json = serde_json::json!({
+        "name": "com.idmrs.host",
+        "path": fake_bin.to_string_lossy(),
+        "allowed_origins": ["chrome-extension://ihgpmdkgphldoeidlapiahkagiaflbkj/"]
+    })
+    .to_string();
+    assert!(is_chromium_host_manifest_valid(&valid_json));
+    let empty_origins = serde_json::json!({
+        "name": "com.idmrs.host",
+        "path": fake_bin.to_string_lossy(),
+        "allowed_origins": []
+    })
+    .to_string();
+    assert!(!is_chromium_host_manifest_valid(&empty_origins));
+    let _ = std::fs::remove_file(&fake_bin);
+    assert!(!is_chromium_host_manifest_valid(&valid_json));
+
     // Older state.json without browser_setup_prompted still deserializes cleanly
     let json = serde_json::to_value(AppSettings::default()).unwrap();
     let mut map = json.as_object().unwrap().clone();
     map.remove("browser_setup_prompted");
+    map.remove("browser_setup_skip_missing");
     let loaded: AppSettings = serde_json::from_value(serde_json::Value::Object(map)).unwrap();
     assert!(!loaded.browser_setup_prompted);
+    assert!(!loaded.browser_setup_skip_missing);
 }

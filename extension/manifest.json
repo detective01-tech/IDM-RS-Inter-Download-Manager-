@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IDM-RS Integration Module",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Captures downloads and YouTube/HTML5 video & audio streams and sends them to IDM-RS on Linux.",
   "icons": {
     "16": "icons/icon16.png",

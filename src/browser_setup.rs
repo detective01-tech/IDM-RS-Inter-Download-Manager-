@@ -27,6 +27,61 @@ pub fn normalize_extension_id(raw: &str) -> String {
     s.trim().to_ascii_lowercase()
 }
 
+/// Validates a Chromium native messaging manifest JSON string and verifies the host binary exists.
+pub fn is_chromium_host_manifest_valid(raw_json: &str) -> bool {
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(raw_json) else {
+        return false;
+    };
+    let Some(host_path) = val.get("path").and_then(|v| v.as_str()) else {
+        return false;
+    };
+    if host_path.trim().is_empty() || !std::path::Path::new(host_path).is_file() {
+        return false;
+    }
+    val.get("allowed_origins")
+        .and_then(|v| v.as_array())
+        .is_some_and(|arr| {
+            arr.iter().any(|item| {
+                item.as_str()
+                    .is_some_and(|s| s.starts_with("chrome-extension://") && s.len() > 25)
+            })
+        })
+}
+
+/// Returns true if a valid Chromium native messaging host manifest exists on disk
+/// pointing to an existing `idm-rs-host` binary with a registered Extension ID.
+pub fn is_browser_host_registered() -> bool {
+    #[cfg(not(windows))]
+    {
+        let Some(home) = dirs::home_dir() else {
+            return false;
+        };
+        let chrome_dirs = [
+            ".config/google-chrome/NativeMessagingHosts",
+            ".config/chromium/NativeMessagingHosts",
+            ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts",
+            ".config/microsoft-edge/NativeMessagingHosts",
+            ".config/vivaldi/NativeMessagingHosts",
+        ];
+        chrome_dirs.iter().any(|rel| {
+            let p = home.join(rel).join("com.idmrs.host.json");
+            fs::read_to_string(p)
+                .ok()
+                .is_some_and(|s| is_chromium_host_manifest_valid(&s))
+        })
+    }
+    #[cfg(windows)]
+    {
+        let Some(data_dir) = dirs::data_local_dir() else {
+            return false;
+        };
+        let p = data_dir.join("idm-rs").join("com.idmrs.host.chrome.json");
+        fs::read_to_string(p)
+            .ok()
+            .is_some_and(|s| is_chromium_host_manifest_valid(&s))
+    }
+}
+
 /// Finds the unpacked browser extension folder regardless of how IDM-RS was installed.
 pub fn detect_extension_dir() -> Option<PathBuf> {
     if let Ok(exe) = std::env::current_exe() {

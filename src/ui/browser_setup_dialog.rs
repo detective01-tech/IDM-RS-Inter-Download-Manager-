@@ -1,4 +1,7 @@
-use crate::browser_setup::{detect_extension_dir, register_browser_extension, spawn_ytdlp_update};
+use crate::browser_setup::{
+    detect_extension_dir, is_browser_host_registered, register_browser_extension,
+    spawn_ytdlp_update,
+};
 use crate::media::{ffmpeg_available, ytdlp_available};
 use crate::model::AppSettings;
 use crate::theme;
@@ -11,6 +14,7 @@ pub struct BrowserSetupDialog {
     pub open: bool,
     ext_id_input: String,
     ext_dir: Option<PathBuf>,
+    host_registered: bool,
     status_msg: Option<(bool, String)>,
     updating_ytdlp: bool,
     update_rx: Option<mpsc::UnboundedReceiver<Result<String, String>>>,
@@ -22,6 +26,7 @@ impl Default for BrowserSetupDialog {
             open: false,
             ext_id_input: String::new(),
             ext_dir: None,
+            host_registered: false,
             status_msg: None,
             updating_ytdlp: false,
             update_rx: None,
@@ -30,13 +35,14 @@ impl Default for BrowserSetupDialog {
 }
 
 pub enum BrowserSetupEvent {
-    Dismissed { mark_prompted: bool },
+    Dismissed { dont_ask_again: bool },
     Connected(String),
 }
 
 impl BrowserSetupDialog {
     pub fn show(&mut self) {
         self.ext_dir = detect_extension_dir();
+        self.host_registered = is_browser_host_registered();
         self.status_msg = None;
         self.open = true;
     }
@@ -92,7 +98,18 @@ impl BrowserSetupDialog {
                     .size(12.0)
                     .color(theme::TEXT_DARK),
                 );
-                ui.add_space(10.0);
+                if self.host_registered {
+                    ui.colored_label(
+                        theme::TEXT_GREEN,
+                        "Host status: Connected (com.idmrs.host manifest found)",
+                    );
+                } else {
+                    ui.colored_label(
+                        Color32::from_rgb(190, 60, 20),
+                        "Host status: Not connected yet — paste your Extension ID below and click Connect Browser.",
+                    );
+                }
+                ui.add_space(8.0);
 
                 egui::Frame::new()
                     .fill(theme::PANE_WHITE)
@@ -170,6 +187,7 @@ impl BrowserSetupDialog {
                             if ui.button("Connect Browser").clicked() {
                                 match register_browser_extension(&self.ext_id_input) {
                                     Ok(msg) => {
+                                        self.host_registered = true;
                                         self.status_msg = Some((true, msg.clone()));
                                         event = Some(BrowserSetupEvent::Connected(msg));
                                     }
@@ -228,17 +246,17 @@ impl BrowserSetupDialog {
                 ui.add_space(10.0);
                 ui.separator();
                 ui.horizontal(|ui| {
-                    if ui.button("Skip (don't show again)").clicked() {
+                    if ui.button("Don't ask again").clicked() {
                         self.open = false;
                         event = Some(BrowserSetupEvent::Dismissed {
-                            mark_prompted: true,
+                            dont_ask_again: true,
                         });
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("Done").clicked() {
                             self.open = false;
                             event = Some(BrowserSetupEvent::Dismissed {
-                                mark_prompted: true,
+                                dont_ask_again: false,
                             });
                         }
                     });
@@ -248,7 +266,7 @@ impl BrowserSetupDialog {
         if !keep_open && self.open {
             self.open = false;
             event = Some(BrowserSetupEvent::Dismissed {
-                mark_prompted: true,
+                dont_ask_again: false,
             });
         }
 

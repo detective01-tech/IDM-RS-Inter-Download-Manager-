@@ -373,6 +373,8 @@ pub struct AppSettings {
     pub duplicate_action: DuplicateAction,
     #[serde(default)]
     pub browser_setup_prompted: bool,
+    #[serde(default)]
+    pub browser_setup_skip_missing: bool,
 }
 
 fn default_true() -> bool {
@@ -449,6 +451,7 @@ impl Default for AppSettings {
             show_complete_dialog: true,
             duplicate_action: DuplicateAction::Ask,
             browser_setup_prompted: false,
+            browser_setup_skip_missing: false,
         }
     }
 }

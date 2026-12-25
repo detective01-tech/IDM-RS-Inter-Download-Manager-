@@ -1,6 +1,6 @@
 [package]
 name = "idm-rs"
-version = "0.8.3"
+version = "0.8.4"
 edition = "2021"
 default-run = "idm-rs"
 description = "Classic Internet Download Manager (IDM) recreation for Linux and Windows in pure Rust"
