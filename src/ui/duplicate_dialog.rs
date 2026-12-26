@@ -276,7 +276,14 @@ pub fn render_duplicate_dialog(
     let mut result = None;
     let mut measured_h = None;
     let title = "Duplicate download link detected";
-    ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.to_string()));
+    let title_key = egui::Id::new(("idmrs_dup_title", ctx.viewport_id()));
+    let sent_title = ctx
+        .data(|d| d.get_temp::<String>(title_key))
+        .is_some_and(|prev| prev == title);
+    if !sent_title {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.to_string()));
+        ctx.data_mut(|d| d.insert_temp(title_key, title.to_string()));
+    }
 
     egui::CentralPanel::default()
         .frame(

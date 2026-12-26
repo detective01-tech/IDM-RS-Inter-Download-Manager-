@@ -120,6 +120,7 @@ fn main() -> eframe::Result<()> {
         [320.0, 44.0]
     };
     let options = eframe::NativeOptions {
+        vsync: false,
         viewport: egui::ViewportBuilder::default()
             .with_title("Internet Download Manager (IDM-RS)")
             .with_app_id("idm-rs")

@@ -169,7 +169,7 @@ impl DownloadManager {
 
         self.tasks.insert(0, task);
         self.dirty = true;
-        self.persist_now();
+        self.persist_async();
 
         if start_now {
             self.start_task(id);
@@ -288,7 +288,7 @@ impl DownloadManager {
                 let _ = fs::remove_file(removed.part_path());
             }
             self.dirty = true;
-            self.persist_now();
+            self.persist_async();
         }
     }
 
@@ -297,7 +297,7 @@ impl DownloadManager {
         self.tasks.retain(|t| t.status != DownloadStatus::Complete);
         if self.tasks.len() != before {
             self.dirty = true;
-            self.persist_now();
+            self.persist_async();
         }
     }
 
@@ -306,7 +306,7 @@ impl DownloadManager {
         self.settings.speed_limit_kbps = limit_kbps.max(1);
         self.global_limiter.update(enabled, self.settings.speed_limit_kbps);
         self.dirty = true;
-        self.persist_now();
+        self.persist_async();
     }
 
     pub fn update_task_speed_limit(&mut self, id: Uuid, enabled: bool, limit_kbps: u64) {

@@ -305,7 +305,12 @@ pub fn render_complete_dialog(
 
     let mut measured_h = None;
     if as_root_window {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title("Download complete".to_string()));
+        let title_key = egui::Id::new(("idmrs_comp_title", ctx.viewport_id(), info.id));
+        let sent_already = ctx.data(|d| d.get_temp::<bool>(title_key)).unwrap_or(false);
+        if !sent_already {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title("Download complete".to_string()));
+            ctx.data_mut(|d| d.insert_temp(title_key, true));
+        }
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()

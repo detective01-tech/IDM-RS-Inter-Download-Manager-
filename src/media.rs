@@ -120,11 +120,16 @@ pub fn friendly_ytdlp_error(raw: &str) -> String {
         "Geo-blocked in this region — turn on a VPN or set a proxy in Options → Proxy".to_string()
     } else if lower.contains("sign in to confirm") || lower.contains("not a bot") {
         "YouTube requested bot verification — refresh YouTube while signed in, wait a minute, and click Resume".to_string()
-    } else if lower.contains("403") {
-        format!("{raw} — Click Options → Browser → Update yt-dlp")
+    } else if lower.contains("403") || lower.contains("forbidden") {
+        "HTTP 403 Forbidden — click Resume, or Options → Browser → Update yt-dlp".to_string()
     } else {
         raw.to_string()
     }
+}
+
+fn is_forbidden_error(err: &str) -> bool {
+    let l = err.to_ascii_lowercase();
+    l.contains("403") || l.contains("forbidden")
 }
 
 fn is_bot_check_error(err: &str) -> bool {
@@ -1187,8 +1192,11 @@ async fn run_ytdlp_fallback(
     ytdlp_bin: PathBuf,
     has_ffmpeg: bool,
 ) {
+    let is_yt = is_youtube_url(&task.url);
     let mut use_cookies = false;
     let mut force_ipv4 = false;
+    let mut single_conn = false;
+    let mut alt_client: Option<&str> = None;
 
     for attempt in 0..3 {
         let cookie_file = if use_cookies {
@@ -1204,6 +1212,8 @@ async fn run_ytdlp_fallback(
             "Connecting via yt-dlp..."
         } else if use_cookies {
             "Retrying with browser session cookies..."
+        } else if alt_client.is_some() {
+            "Retrying over IPv4 with alternate player client..."
         } else {
             "Retrying over IPv4..."
         };
@@ -1217,6 +1227,8 @@ async fn run_ytdlp_fallback(
             has_ffmpeg,
             cookie_file.as_ref().map(|c| c.path.as_path()),
             force_ipv4,
+            single_conn,
+            alt_client,
             status_label,
         )
         .await
@@ -1235,12 +1247,35 @@ async fn run_ytdlp_fallback(
                     use_cookies = true;
                     continue;
                 }
+                // HTTP 403 commonly happens from VPN IPv4/IPv6 signature mismatch or an
+                // incompatible YouTube player client / high parallel chunk count.
+                if is_forbidden_error(&raw_err) {
+                    if !single_conn || !force_ipv4 || (is_yt && alt_client.is_none()) {
+                        force_ipv4 = true;
+                        single_conn = true;
+                        if is_yt {
+                            alt_client = Some("youtube:player_client=web_safari,mweb");
+                        }
+                        continue;
+                    }
+                    if !use_cookies
+                        && task.cookies.as_deref().is_some_and(|c| !c.trim().is_empty())
+                    {
+                        use_cookies = true;
+                        continue;
+                    }
+                }
                 // Retry once over IPv4 when VPNs drop/blackhole IPv6 routing
                 if !force_ipv4 && is_transient_network_error(&raw_err) {
                     force_ipv4 = true;
                     continue;
                 }
                 let msg = friendly_ytdlp_error(&raw_err);
+                let seg_err = if is_forbidden_error(&raw_err) {
+                    "HTTP 403"
+                } else {
+                    "Error"
+                };
                 let _ = event_tx.send(EngineEvent::Failed(ProgressSnapshot {
                     id: task.id,
                     status: DownloadStatus::Error,
@@ -1250,7 +1285,12 @@ async fn run_ytdlp_fallback(
                     speed_bps: 0,
                     status_detail: "Error".to_string(),
                     error_message: Some(msg),
-                    segments: task.segments,
+                    segments: make_segments_preview(
+                        task.max_connections.clamp(1, 16),
+                        last_total,
+                        last_dl,
+                        SegmentStatus::Error(seg_err.to_string()),
+                    ),
                     mime_type: task.mime_type,
                     file_name: None,
                 }));
@@ -1280,11 +1320,17 @@ async fn run_ytdlp_attempt(
     has_ffmpeg: bool,
     cookie_file: Option<&Path>,
     force_ipv4: bool,
+    single_conn: bool,
+    extractor_args: Option<&str>,
     initial_status: &str,
 ) -> YtDlpOutcome {
     let task_id = task.id;
     let format = task.media_format.unwrap_or(MediaFormat::VideoBest);
-    let conns = task.max_connections.clamp(1, 16);
+    let conns = if single_conn {
+        1
+    } else {
+        task.max_connections.clamp(1, 16)
+    };
     let expect_two_streams = has_ffmpeg
         && matches!(
             format,
@@ -1345,6 +1391,9 @@ async fn run_ytdlp_attempt(
 
     if force_ipv4 {
         cmd.arg("--force-ipv4");
+    }
+    if let Some(ext_args) = extractor_args {
+        cmd.arg("--extractor-args").arg(ext_args);
     }
     if let Some(proxy) = proxy_url_from_settings(settings) {
         cmd.arg("--proxy").arg(proxy);

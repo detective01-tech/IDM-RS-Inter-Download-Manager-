@@ -32,6 +32,8 @@ pub struct FileInfoDialog {
     pub probe_error: Option<String>,
     pub probe_result: Option<ProbeResult>,
     pub open_home_requested: bool,
+    cached_tools: (bool, bool),
+    last_sent_title: String,
     probe_rx: Option<mpsc::UnboundedReceiver<UiProbeEvent>>,
 }
 
@@ -56,6 +58,8 @@ impl Default for FileInfoDialog {
             probe_error: None,
             probe_result: None,
             open_home_requested: false,
+            cached_tools: (false, false),
+            last_sent_title: String::new(),
             probe_rx: None,
         }
     }
@@ -182,6 +186,12 @@ impl FileInfoDialog {
         self.auth_password = auth_password.clone();
         self.is_media_site = is_media;
         self.media_format = chosen_fmt;
+        self.cached_tools = if is_media {
+            (ytdlp_available(), ffmpeg_available())
+        } else {
+            (false, false)
+        };
+        self.last_sent_title.clear();
         self.probe_error = None;
         self.probe_result = size_hint.map(|sz| ProbeResult {
             final_url: url.clone(),
@@ -268,6 +278,11 @@ impl FileInfoDialog {
         let dlg_h = if self.is_media_site { 386.0 } else { 352.0 };
         let dlg_size = Vec2::new(536.0, dlg_h);
         let mut close_clicked = false;
+
+        if as_root_window && self.last_sent_title != dlg_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(dlg_title.to_string()));
+            self.last_sent_title = dlg_title.to_string();
+        }
 
         let mut render_content = |vctx: &egui::Context, ui: &mut egui::Ui| {
                     // Custom modern draggable rounded header
@@ -441,8 +456,7 @@ impl FileInfoDialog {
 
                             ui.add_space(6.0);
                             if self.is_media_site {
-                                let has_yt = ytdlp_available();
-                                let has_ff = ffmpeg_available();
+                                let (has_yt, has_ff) = self.cached_tools;
                                 if has_yt && has_ff {
                                     ui.colored_label(
                                         theme::TEXT_GREEN,
@@ -506,7 +520,6 @@ impl FileInfoDialog {
 
         let mut measured_h = None;
         if as_root_window {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Title(dlg_title.to_string()));
             egui::CentralPanel::default()
                 .frame(
                     egui::Frame::new()

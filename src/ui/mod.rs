@@ -134,13 +134,12 @@ impl IdmApp {
     fn ensure_viewport_size(&mut self, ctx: &egui::Context, target: Vec2) {
         let target = Vec2::new(target.x.ceil(), target.y.ceil());
         let changed = match self.last_viewport_size {
-            Some(prev) => (prev.x - target.x).abs() > 0.5 || (prev.y - target.y).abs() > 1.5,
+            Some(prev) => (prev.x - target.x).abs() > 4.0 || (prev.y - target.y).abs() > 4.0,
             None => true,
         };
         if changed {
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(target));
             self.last_viewport_size = Some(target);
-            ctx.request_repaint();
         }
     }
 
@@ -208,7 +207,7 @@ impl IdmApp {
                 let choice = prompt.choice;
                 if prompt.remember {
                     self.manager.settings.duplicate_action = choice;
-                    self.manager.persist_now();
+                    self.manager.persist_async();
                 }
                 self.apply_duplicate_choice(prompt, choice);
             }
@@ -815,7 +814,7 @@ impl IdmApp {
                             .changed()
                         {
                             self.manager.settings.clipboard_monitor_enabled = cb_on;
-                            self.manager.persist_now();
+                            self.manager.persist_async();
                         }
                         ui.separator();
                         if ui.button("Options...").clicked() {
@@ -1867,7 +1866,7 @@ impl IdmApp {
                     {
                         self.manager.settings.clipboard_monitor_enabled =
                             !self.manager.settings.clipboard_monitor_enabled;
-                        self.manager.persist_now();
+                        self.manager.persist_async();
                     }
                     ui.separator();
                     let br_text = if !self.ipc_online {
@@ -2208,7 +2207,7 @@ impl eframe::App for IdmApp {
                 if let Some(r) = res {
                     self.resolve_pending_duplicate(r);
                 }
-                ctx.request_repaint_after(std::time::Duration::from_millis(120));
+                ctx.request_repaint_after(std::time::Duration::from_millis(250));
                 return;
             }
             let mut open_home = false;
@@ -2291,7 +2290,7 @@ impl eframe::App for IdmApp {
                             }
                             CompleteAction::DisablePopup(id) => {
                                 self.manager.settings.show_complete_dialog = false;
-                                self.manager.persist_now();
+                                self.manager.persist_async();
                                 self.dont_show_complete_draft = false;
                                 self.completed_popups.retain(|c| c.id != id);
                             }
@@ -2358,7 +2357,7 @@ impl eframe::App for IdmApp {
                                     {
                                         t.show_progress_window = false;
                                     }
-                                    self.manager.persist_now();
+                                    self.manager.persist_async();
                                 }
                             }
                         }
@@ -2508,12 +2507,12 @@ impl eframe::App for IdmApp {
                     if dont_ask_again {
                         self.manager.settings.browser_setup_skip_missing = true;
                     }
-                    self.manager.persist_now();
+                    self.manager.persist_async();
                 }
                 BrowserSetupEvent::Connected(msg) => {
                     self.manager.settings.browser_setup_prompted = true;
                     self.manager.settings.browser_setup_skip_missing = false;
-                    self.manager.persist_now();
+                    self.manager.persist_async();
                     self.set_toast(msg);
                 }
             }
@@ -2633,7 +2632,7 @@ impl eframe::App for IdmApp {
                 t.category = save.category;
                 t.description = save.description;
                 t.max_connections = save.max_connections.max(1);
-                self.manager.persist_now();
+                self.manager.persist_async();
                 self.set_toast("Task properties saved");
             }
         }
@@ -2724,7 +2723,7 @@ impl eframe::App for IdmApp {
                     }
                     self.child_viewport_heights
                         .remove(&egui::ViewportId::from_hash_of(("idm_prog_child_vp", id)));
-                    self.manager.persist_now();
+                    self.manager.persist_async();
                 }
             }
         }
@@ -2818,7 +2817,7 @@ impl eframe::App for IdmApp {
                 }
                 CompleteAction::DisablePopup(id) => {
                     self.manager.settings.show_complete_dialog = false;
-                    self.manager.persist_now();
+                    self.manager.persist_async();
                     self.dont_show_complete_draft = false;
                     self.child_viewport_heights
                         .remove(&egui::ViewportId::from_hash_of(("idm_comp_child_vp", id)));

@@ -15,6 +15,7 @@ pub struct BrowserSetupDialog {
     ext_id_input: String,
     ext_dir: Option<PathBuf>,
     host_registered: bool,
+    cached_tools: (bool, bool),
     status_msg: Option<(bool, String)>,
     updating_ytdlp: bool,
     update_rx: Option<mpsc::UnboundedReceiver<Result<String, String>>>,
@@ -27,6 +28,7 @@ impl Default for BrowserSetupDialog {
             ext_id_input: String::new(),
             ext_dir: None,
             host_registered: false,
+            cached_tools: (false, false),
             status_msg: None,
             updating_ytdlp: false,
             update_rx: None,
@@ -43,6 +45,7 @@ impl BrowserSetupDialog {
     pub fn show(&mut self) {
         self.ext_dir = detect_extension_dir();
         self.host_registered = is_browser_host_registered();
+        self.cached_tools = (ytdlp_available(), ffmpeg_available());
         self.status_msg = None;
         self.open = true;
     }
@@ -57,6 +60,7 @@ impl BrowserSetupDialog {
             if let Ok(res) = rx.try_recv() {
                 self.updating_ytdlp = false;
                 self.update_rx = None;
+                self.cached_tools = (ytdlp_available(), ffmpeg_available());
                 self.status_msg = Some(match res {
                     Ok(msg) => (true, msg),
                     Err(err) => (false, err),
@@ -203,14 +207,15 @@ impl BrowserSetupDialog {
 
                 // Bundled media tools status + one-click yt-dlp updater
                 ui.horizontal(|ui| {
+                    let (has_yt, has_ff) = self.cached_tools;
                     ui.label("Media tools:");
-                    if ytdlp_available() {
+                    if has_yt {
                         ui.colored_label(theme::TEXT_GREEN, "yt-dlp OK");
                     } else {
                         ui.colored_label(theme::TEXT_RED, "yt-dlp missing");
                     }
                     ui.separator();
-                    if ffmpeg_available() {
+                    if has_ff {
                         ui.colored_label(theme::TEXT_GREEN, "ffmpeg OK");
                     } else {
                         ui.colored_label(theme::TEXT_RED, "ffmpeg missing");

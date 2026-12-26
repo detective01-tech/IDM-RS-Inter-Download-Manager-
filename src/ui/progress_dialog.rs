@@ -239,7 +239,17 @@ pub fn render_progress_window(
                                                     }
                                                     _ => (task.status_text(), theme::TEXT_DARK),
                                                 };
-                                                ui.colored_label(status_col, status_txt);
+                                                ui.vertical(|ui| {
+                                                    ui.set_max_width(340.0);
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            egui::RichText::new(&status_txt)
+                                                                .color(status_col),
+                                                        )
+                                                        .wrap(),
+                                                    )
+                                                    .on_hover_text(&status_txt);
+                                                });
                                                 ui.end_row();
 
                                                 ui.label("File size");

@@ -24,6 +24,7 @@ pub struct OptionsDialog {
     proxy_port_text: String,
     speed_limit_text: String,
     selected_cat: Category,
+    cached_tools: (bool, bool),
     open_browser_setup_requested: bool,
 }
 
@@ -37,6 +38,7 @@ impl Default for OptionsDialog {
             proxy_port_text: draft.proxy_port.to_string(),
             speed_limit_text: draft.speed_limit_kbps.to_string(),
             selected_cat: Category::General,
+            cached_tools: (false, false),
             open_browser_setup_requested: false,
             draft,
         }
@@ -53,6 +55,7 @@ impl OptionsDialog {
         self.file_types_text = current.auto_capture_extensions.join(" ");
         self.proxy_port_text = current.proxy_port.to_string();
         self.speed_limit_text = current.speed_limit_kbps.to_string();
+        self.cached_tools = (ytdlp_available(), ffmpeg_available());
         self.open = true;
     }
 
@@ -263,20 +266,21 @@ impl OptionsDialog {
                         });
                         ui.add_space(6.0);
                         ui.horizontal(|ui| {
+                            let (has_yt, has_ff) = self.cached_tools;
                             ui.label("YouTube/Media tools:");
-                            if ytdlp_available() {
+                            if has_yt {
                                 ui.colored_label(theme::TEXT_GREEN, "yt-dlp OK");
                             } else {
                                 ui.colored_label(theme::TEXT_RED, "yt-dlp missing");
                             }
                             ui.separator();
-                            if ffmpeg_available() {
+                            if has_ff {
                                 ui.colored_label(theme::TEXT_GREEN, "ffmpeg OK");
                             } else {
                                 ui.colored_label(theme::TEXT_RED, "ffmpeg missing");
                             }
                         });
-                        if !ytdlp_available() || !ffmpeg_available() {
+                        if !self.cached_tools.0 || !self.cached_tools.1 {
                             #[cfg(windows)]
                             let tip = "Install with: winget install yt-dlp.yt-dlp Gyan.FFmpeg (or run setup-browser.ps1)";
                             #[cfg(not(windows))]
