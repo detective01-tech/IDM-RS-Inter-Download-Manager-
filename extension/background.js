@@ -7,8 +7,8 @@ const DEFAULT_SETTINGS = {
   excludedHosts: ["localhost", "127.0.0.1"],
 };
 
-const MEDIA_EXT_RE = /\.(mp4|mkv|webm|flv|mov|avi|m4v|mp3|m4a|aac|flac|ogg|opus|wav|m3u8)(\?|$)/i;
-const MEDIA_MIME_RE = /^(video|audio)\//i;
+const MEDIA_EXT_RE = /\.(mp4|mkv|webm|flv|mov|avi|m4v|mp3|m4a|aac|flac|ogg|opus|wav|m3u8|mpd)(\?|$)/i;
+const MEDIA_MIME_RE = /^(video|audio)\/|mpegurl|dash\+xml/i;
 
 // Per-tab detected media streams: Map<tabId, Array<{url, mime, size, label}>>
 const tabMedia = new Map();
@@ -172,7 +172,7 @@ api.webRequest.onHeadersReceived.addListener(
     }
     const isMedia = MEDIA_MIME_RE.test(mime) || MEDIA_EXT_RE.test(details.url);
     if (!isMedia) return;
-    if (size > 0 && size < 40 * 1024 && !/\.m3u8/i.test(details.url)) return;
+    if (size > 0 && size < 40 * 1024 && !/\.(m3u8|mpd)(\?|$)/i.test(details.url)) return;
 
     const list = tabMedia.get(details.tabId) || [];
     if (!list.some((m) => m.url === details.url)) {
@@ -221,6 +221,12 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg.type === "get_tab_media") {
     const list = tabMedia.get(msg.tabId) || [];
+    sendResponse({ media: list });
+    return false;
+  }
+  if (msg.type === "get_my_tab_media") {
+    const tabId = sender.tab ? sender.tab.id : -1;
+    const list = tabId >= 0 ? tabMedia.get(tabId) || [] : [];
     sendResponse({ media: list });
     return false;
   }

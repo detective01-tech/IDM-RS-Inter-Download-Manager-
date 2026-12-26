@@ -36,6 +36,7 @@ pub struct ProgressWindowState {
     pub limit_enabled_draft: bool,
     pub limit_kbps_draft: String,
     pub synced_from_task: bool,
+    pub last_sent_title: String,
 }
 
 impl Default for ProgressWindowState {
@@ -46,6 +47,7 @@ impl Default for ProgressWindowState {
             limit_enabled_draft: false,
             limit_kbps_draft: "512".to_string(),
             synced_from_task: false,
+            last_sent_title: String::new(),
         }
     }
 }
@@ -552,7 +554,10 @@ pub fn render_progress_window(
 
     let mut measured_h = None;
     if as_root_window {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+        if ui_state.last_sent_title != title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            ui_state.last_sent_title = title.clone();
+        }
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()

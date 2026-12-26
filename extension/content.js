@@ -9,6 +9,8 @@
   let dismissedUrls = new Set();
   let hideTimer = null;
   let rafScheduled = false;
+  let cachedTabMedia = [];
+  let lastMediaPoll = 0;
 
   const MEDIA_FORMATS = [
     { key: "video_best", label: "Video — Best Quality (MP4)" },
@@ -176,7 +178,39 @@
     return null;
   }
 
-  function findBestVideoOnPage() {
+  function isHlsOrDashUrl(u) {
+    return /\.(m3u8|mpd)(\?|$)/i.test(u || "");
+  }
+
+  function refreshTabMedia(cb) {
+    if (!api.runtime || !api.runtime.id) return;
+    const now = Date.now();
+    if (now - lastMediaPoll < 1200) {
+      if (cb) cb();
+      return;
+    }
+    lastMediaPoll = now;
+    try {
+      api.runtime.sendMessage({ type: "get_my_tab_media" }, (res) => {
+        if (!api.runtime.lastError && res && Array.isArray(res.media)) {
+          cachedTabMedia = res.media;
+        }
+        if (cb) cb();
+      });
+    } catch {}
+  }
+
+  function isLikelyDecorativeVideo(v) {
+    if (!v || v.tagName !== "VIDEO") return false;
+    const dur = v.duration;
+    // Skip tiny ambient/background looping hero clips with no controls
+    if (v.loop && v.muted && !v.controls && (!Number.isFinite(dur) || dur < 20)) {
+      return true;
+    }
+    return false;
+  }
+
+  function findBestVideoOnPage(allowDecorative = false) {
     // Prefer YouTube's main player container so the pill tracks the video edge even during ads/controls
     const ytPlayer = findPrimaryYouTubePlayer();
     if (ytPlayer) return ytPlayer;
@@ -186,22 +220,40 @@
     let bestScore = 0;
 
     for (const v of videos) {
+      if (!allowDecorative && isLikelyDecorativeVideo(v)) continue;
       const r = v.getBoundingClientRect();
-      if (r.width < 180 || r.height < 110) continue;
+      if (r.width < 200 || r.height < 120) continue;
       // Compute visible overlap with viewport
       const visW = Math.max(0, Math.min(r.right, window.innerWidth) - Math.max(r.left, 0));
       const visH = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0));
       const area = visW * visH;
-      if (area < 18000) continue;
+      if (area < 20000) continue;
 
       const playingBonus = !v.paused && !v.ended ? 2.5 : 1.0;
-      const score = area * playingBonus;
+      const controlsBonus = v.controls ? 1.3 : 1.0;
+      const score = area * playingBonus * controlsBonus;
       if (score > bestScore) {
         bestScore = score;
         best = v;
       }
     }
     return best;
+  }
+
+  function findDirectSrc(mediaEl) {
+    if (!mediaEl) return "";
+    const direct = mediaEl.currentSrc || mediaEl.src || "";
+    if (direct && !direct.startsWith("blob:") && !direct.startsWith("data:")) {
+      return direct;
+    }
+    const sources = mediaEl.querySelectorAll ? mediaEl.querySelectorAll("source[src]") : [];
+    for (const s of sources) {
+      const src = s.src || s.getAttribute("src") || "";
+      if (src && !src.startsWith("blob:") && !src.startsWith("data:")) {
+        return src;
+      }
+    }
+    return "";
   }
 
   function resolveUrlForTarget(target) {
@@ -212,10 +264,26 @@
     if (permalink) {
       return { url: permalink, isMediaPage: true };
     }
-    const mediaEl = target && target.tagName === "VIDEO" ? target : target && target.querySelector ? target.querySelector("video, audio") : null;
-    const src = mediaEl ? mediaEl.currentSrc || mediaEl.src || "" : "";
-    if (src && !src.startsWith("blob:") && !src.startsWith("data:")) {
-      return { url: src, isMediaPage: false };
+    const mediaEl =
+      target && (target.tagName === "VIDEO" || target.tagName === "AUDIO")
+        ? target
+        : target && target.querySelector
+          ? target.querySelector("video, audio")
+          : null;
+    const directSrc = findDirectSrc(mediaEl);
+    if (directSrc) {
+      return { url: directSrc, isMediaPage: isHlsOrDashUrl(directSrc) };
+    }
+    // Modern random websites (Video.js, JWPlayer, Plyr, hls.js) often use blob: URLs —
+    // fall back to passively sniffed .m3u8/.mpd/.mp4/.webm streams for this tab!
+    if (cachedTabMedia.length > 0) {
+      const best =
+        cachedTabMedia.find((m) => isHlsOrDashUrl(m.url)) ||
+        cachedTabMedia.find((m) => (m.mime || "").startsWith("video/")) ||
+        cachedTabMedia[0];
+      if (best && best.url) {
+        return { url: best.url, isMediaPage: isHlsOrDashUrl(best.url) };
+      }
     }
     if (isKnownSocialFeedHost(location.href)) {
       return { url: location.href, isMediaPage: true };
@@ -449,8 +517,12 @@
       return;
     }
 
-    // For feeds (Instagram/Facebook/TikTok/X/Reddit) or generic sites, keep panel synced if visible
-    if (activeTarget && activeTarget.isConnected) {
+    // For feeds AND generic random websites, auto-detect visible videos (including blob:/HLS players!)
+    refreshTabMedia();
+    const detected = findBestVideoOnPage(false);
+    if (detected) {
+      showForTarget(detected);
+    } else if (activeTarget && activeTarget.isConnected) {
       positionPanel();
     } else if (activePanel) {
       removePanel();
@@ -489,6 +561,17 @@
           if (player) {
             clearTimeout(hideTimer);
             showForTarget(player);
+          }
+        } else if (document.elementsFromPoint && typeof e.clientX === "number") {
+          // Pierces transparent custom player overlays (Video.js, Plyr, JWPlayer, etc.)
+          const stack = document.elementsFromPoint(e.clientX, e.clientY);
+          const vid = stack.find((el) => el.tagName === "VIDEO" || el.tagName === "AUDIO");
+          if (vid) {
+            const r = vid.getBoundingClientRect();
+            if (r.width >= 180 && r.height >= 110) {
+              clearTimeout(hideTimer);
+              refreshTabMedia(() => showForTarget(vid));
+            }
           }
         }
       },

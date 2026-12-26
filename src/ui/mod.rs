@@ -492,13 +492,12 @@ impl IdmApp {
         if let Some(h) = measured_h {
             let h = h.ceil();
             let prev = child_heights.get(&vp_id).copied();
-            if prev.is_none_or(|p| (p - h).abs() > 1.5) {
+            if prev.is_none_or(|p| (p - h).abs() > 4.0) {
                 vctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(
                     width.ceil(),
                     h,
                 )));
                 child_heights.insert(vp_id, h);
-                vctx.request_repaint();
             }
         }
     }
@@ -2377,9 +2376,9 @@ impl eframe::App for IdmApp {
             }
 
             if self.manager.has_active() || self.file_info_dialog.probing {
-                ctx.request_repaint_after(std::time::Duration::from_millis(80));
+                ctx.request_repaint_after(std::time::Duration::from_millis(180));
             } else {
-                ctx.request_repaint_after(std::time::Duration::from_millis(300));
+                ctx.request_repaint_after(std::time::Duration::from_millis(450));
             }
             return;
         }
@@ -2831,11 +2830,11 @@ impl eframe::App for IdmApp {
         // Enable edge/corner drag resizing for frameless IDM Home window
         self.render_window_resize_handles(ctx);
 
-        // Smooth repaint when active downloads or probe spinner are running
+        // Smooth, low-CPU repaint pacing across multiple open progress windows
         if self.manager.has_active() || self.file_info_dialog.probing {
-            ctx.request_repaint_after(std::time::Duration::from_millis(80));
+            ctx.request_repaint_after(std::time::Duration::from_millis(180));
         } else {
-            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            ctx.request_repaint_after(std::time::Duration::from_millis(450));
         }
     }
 

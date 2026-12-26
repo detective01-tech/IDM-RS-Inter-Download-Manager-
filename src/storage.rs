@@ -24,7 +24,7 @@ pub fn save_state(state: &PersistedState) -> Result<(), String> {
     }
     let tmp_path = path.with_extension("json.tmp");
     let serialized =
-        serde_json::to_string_pretty(state).map_err(|e| format!("serialize failed: {e}"))?;
+        serde_json::to_string(state).map_err(|e| format!("serialize failed: {e}"))?;
     fs::write(&tmp_path, serialized).map_err(|e| format!("write tmp state failed: {e}"))?;
     #[cfg(windows)]
     if path.exists() {

@@ -36,6 +36,7 @@ pub struct DownloadManager {
     active: HashMap<Uuid, ActiveHandle>,
     event_tx: mpsc::UnboundedSender<EngineEvent>,
     event_rx: mpsc::UnboundedReceiver<EngineEvent>,
+    persist_tx: std::sync::mpsc::SyncSender<PersistedState>,
     last_persist: Instant,
     dirty: bool,
 }
@@ -59,6 +60,20 @@ impl DownloadManager {
         );
         let (event_tx, event_rx) = mpsc::unbounded_channel();
 
+        // Offload state serialization + disk I/O to a background thread so UI never stalls.
+        let (persist_tx, persist_rx) = std::sync::mpsc::sync_channel::<PersistedState>(4);
+        let _ = std::thread::Builder::new()
+            .name("idm-rs-persist".to_string())
+            .spawn(move || {
+                while let Ok(mut latest) = persist_rx.recv() {
+                    // Drain any queued newer snapshots to avoid redundant writes
+                    while let Ok(newer) = persist_rx.try_recv() {
+                        latest = newer;
+                    }
+                    let _ = save_state(&latest);
+                }
+            });
+
         Self {
             rt,
             tasks: persisted.tasks,
@@ -67,6 +82,7 @@ impl DownloadManager {
             active: HashMap::new(),
             event_tx,
             event_rx,
+            persist_tx,
             last_persist: Instant::now(),
             dirty: false,
         }
@@ -330,27 +346,27 @@ impl DownloadManager {
                     }
                     newly_completed.push(id);
                     self.dirty = true;
-                    self.persist_now();
+                    self.persist_async();
                 }
                 EngineEvent::Paused(snap) => {
                     let id = snap.id;
                     self.active.remove(&id);
                     self.apply_snapshot(snap);
                     self.dirty = true;
-                    self.persist_now();
+                    self.persist_async();
                 }
                 EngineEvent::Failed(snap) => {
                     let id = snap.id;
                     self.active.remove(&id);
                     self.apply_snapshot(snap);
                     self.dirty = true;
-                    self.persist_now();
+                    self.persist_async();
                 }
             }
         }
 
-        if self.dirty && self.last_persist.elapsed() >= Duration::from_secs(3) {
-            self.persist_now();
+        if self.dirty && self.last_persist.elapsed() >= Duration::from_secs(6) {
+            self.persist_async();
         }
         newly_completed
     }
@@ -387,6 +403,16 @@ impl DownloadManager {
             .filter(|t| t.status.is_active())
             .map(|t| t.speed_bps)
             .sum()
+    }
+
+    pub fn persist_async(&mut self) {
+        let state = PersistedState {
+            tasks: self.tasks.clone(),
+            settings: self.settings.clone(),
+        };
+        let _ = self.persist_tx.try_send(state);
+        self.last_persist = Instant::now();
+        self.dirty = false;
     }
 
     pub fn persist_now(&mut self) {

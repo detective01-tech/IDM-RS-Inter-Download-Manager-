@@ -625,7 +625,7 @@ async fn run_download_impl(
     let reporter_tx = event_tx.clone();
     let reporter_flag = reporter_done.clone();
     let reporter_handle = tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(Duration::from_millis(120));
+        let mut ticker = tokio::time::interval(Duration::from_millis(200));
         loop {
             ticker.tick().await;
             if reporter_flag.load(Ordering::Relaxed) {

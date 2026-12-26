@@ -782,3 +782,47 @@ fn browser_extension_id_normalization_and_settings_compat() {
     assert!(!loaded.browser_setup_prompted);
     assert!(!loaded.browser_setup_skip_missing);
 }
+
+#[test]
+fn media_proxy_cookies_and_error_helpers() {
+    use crate::media::{
+        friendly_ytdlp_error, pick_best_ytdlp_error, proxy_url_from_settings,
+        write_netscape_cookies,
+    };
+    use crate::model::ProxyMode;
+
+    let mut s = AppSettings::default();
+    assert_eq!(proxy_url_from_settings(&s), None);
+    s.proxy_mode = ProxyMode::Socks5;
+    s.proxy_host = "127.0.0.1".to_string();
+    s.proxy_port = 1080;
+    s.proxy_user = "alice".to_string();
+    s.proxy_pass = "pw".to_string();
+    assert_eq!(
+        proxy_url_from_settings(&s).as_deref(),
+        Some("socks5h://alice:pw@127.0.0.1:1080")
+    );
+
+    let cf = write_netscape_cookies(
+        "https://www.youtube.com/watch?v=abc",
+        "SID=123; SAPISID=xyz; invalid_entry",
+    )
+    .expect("cookie file created");
+    let content = std::fs::read_to_string(&cf.path).unwrap();
+    assert!(content.contains(".youtube.com\tTRUE\t/\tTRUE\t0\tSID\t123"));
+    assert!(content.contains("SAPISID\txyz"));
+    let saved_path = cf.path.clone();
+    drop(cf);
+    assert!(!saved_path.exists(), "TempCookieFile must delete on drop");
+
+    let lines = vec![
+        "ERROR: [youtube] X6qF2t9fmQ: Video unavailable. The uploader has not made this video available in your country".to_string(),
+        "You might want to use a VPN or a proxy server (with --proxy)".to_string(),
+    ];
+    let picked = pick_best_ytdlp_error(&lines);
+    assert!(picked.contains("not made this video available"));
+    assert!(friendly_ytdlp_error(&picked).contains("Geo-blocked"));
+    assert!(
+        friendly_ytdlp_error("Sign in to confirm you're not a bot").contains("bot verification")
+    );
+}

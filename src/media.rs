@@ -2,7 +2,7 @@ use crate::classify::sanitize_filename;
 use crate::engine::{run_download_prevalidated, EngineEvent, ProgressSnapshot};
 use crate::limiter::SpeedLimiter;
 use crate::model::{
-    AppSettings, DownloadStatus, DownloadTask, MediaFormat, SegmentState, SegmentStatus,
+    AppSettings, DownloadStatus, DownloadTask, MediaFormat, ProxyMode, SegmentState, SegmentStatus,
 };
 use serde_json::Value;
 use std::fs;
@@ -12,8 +12,136 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, Semaphore};
 use url::Url;
+
+/// Limits simultaneous `yt-dlp -J` metadata probes so rapid multi-clicks don't peg CPU/RAM
+/// or immediately trigger YouTube rate/bot limits.
+static MEDIA_PROBE_SEMAPHORE: Semaphore = Semaphore::const_new(2);
+
+/// Builds a `--proxy` URL from `AppSettings` when manual HTTP/SOCKS5 proxy is enabled.
+pub fn proxy_url_from_settings(settings: &AppSettings) -> Option<String> {
+    if settings.proxy_mode == ProxyMode::None || settings.proxy_host.trim().is_empty() {
+        return None;
+    }
+    let scheme = match settings.proxy_mode {
+        ProxyMode::Http => "http",
+        ProxyMode::Socks5 => "socks5h",
+        ProxyMode::None => return None,
+    };
+    let host = settings.proxy_host.trim();
+    let port = settings.proxy_port;
+    let user = settings.proxy_user.trim();
+    let pass = settings.proxy_pass.trim();
+    if !user.is_empty() {
+        Some(format!("{scheme}://{user}:{pass}@{host}:{port}"))
+    } else {
+        Some(format!("{scheme}://{host}:{port}"))
+    }
+}
+
+/// RAII temporary Netscape cookie file deleted automatically when dropped.
+pub struct TempCookieFile {
+    pub path: PathBuf,
+}
+
+impl Drop for TempCookieFile {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Converts a browser `Cookie:` header string into a temporary Netscape-format cookies file
+/// scoped to the target URL's registrable domain (`chmod 0600` on Unix).
+pub fn write_netscape_cookies(url: &str, cookie_header: &str) -> Option<TempCookieFile> {
+    let parsed = Url::parse(url.trim()).ok()?;
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    let domain = if host == "youtu.be" || host.ends_with(".youtube.com") || host == "youtube.com" {
+        ".youtube.com".to_string()
+    } else {
+        host.clone()
+    };
+    let include_sub = if domain.starts_with('.') { "TRUE" } else { "FALSE" };
+    let secure = if parsed.scheme() == "https" { "TRUE" } else { "FALSE" };
+
+    let mut out = String::from("# Netscape HTTP Cookie File\n");
+    let mut count = 0usize;
+    for pair in cookie_header.split(';') {
+        let pair = pair.trim();
+        let Some((name, val)) = pair.split_once('=') else {
+            continue;
+        };
+        let name = name.trim();
+        let val = val.trim();
+        if name.is_empty() {
+            continue;
+        }
+        out.push_str(&format!("{domain}\t{include_sub}\t/\t{secure}\t0\t{name}\t{val}\n"));
+        count += 1;
+    }
+    if count == 0 {
+        return None;
+    }
+
+    let path = std::env::temp_dir().join(format!("idmrs_cookies_{}.txt", uuid::Uuid::new_v4()));
+    fs::write(&path, out).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+    }
+    Some(TempCookieFile { path })
+}
+
+/// Picks the most informative stderr error line instead of trailing hints like "use a VPN".
+pub fn pick_best_ytdlp_error(stderr_lines: &[String]) -> String {
+    if let Some(err) = stderr_lines.iter().rev().find(|l| l.contains("ERROR:")) {
+        return err
+            .trim()
+            .trim_start_matches("ERROR:")
+            .trim()
+            .to_string();
+    }
+    stderr_lines
+        .iter()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Translates common `yt-dlp` failures into clear, actionable messages for users.
+pub fn friendly_ytdlp_error(raw: &str) -> String {
+    let lower = raw.to_ascii_lowercase();
+    if lower.contains("not made this video available in your country")
+        || lower.contains("geo-restricted")
+        || lower.contains("use a vpn")
+    {
+        "Geo-blocked in this region — turn on a VPN or set a proxy in Options → Proxy".to_string()
+    } else if lower.contains("sign in to confirm") || lower.contains("not a bot") {
+        "YouTube requested bot verification — refresh YouTube while signed in, wait a minute, and click Resume".to_string()
+    } else if lower.contains("403") {
+        format!("{raw} — Click Options → Browser → Update yt-dlp")
+    } else {
+        raw.to_string()
+    }
+}
+
+fn is_bot_check_error(err: &str) -> bool {
+    let l = err.to_ascii_lowercase();
+    l.contains("sign in to confirm") || l.contains("not a bot")
+}
+
+fn is_transient_network_error(err: &str) -> bool {
+    let l = err.to_ascii_lowercase();
+    l.contains("timed out")
+        || l.contains("connection reset")
+        || l.contains("network is unreachable")
+        || l.contains("unable to download webpage")
+        || l.contains("temporary failure in name resolution")
+        || l.contains("ssl")
+        || l.contains("eof occurred")
+}
 
 /// Returns true if the URL looks like a YouTube / streaming video page handled by yt-dlp.
 pub fn is_video_site_url(raw_url: &str) -> bool {
@@ -438,11 +566,19 @@ async fn resolve_media_json(
     url: &str,
     format: MediaFormat,
     has_ffmpeg: bool,
+    proxy_url: Option<&str>,
 ) -> Option<ResolvedMedia> {
-    let out = hidden_command(ytdlp_bin)
-        .arg("-J")
+    let _permit = MEDIA_PROBE_SEMAPHORE.acquire().await.ok()?;
+    let mut cmd = hidden_command(ytdlp_bin);
+    cmd.arg("-J")
         .arg("--no-warnings")
         .arg("--no-playlist")
+        .arg("--playlist-items")
+        .arg("1");
+    if let Some(p) = proxy_url {
+        cmd.arg("--proxy").arg(p);
+    }
+    let out = cmd
         .arg("-f")
         .arg(format_selector(format, has_ffmpeg))
         .arg(url)
@@ -644,8 +780,11 @@ pub async fn run_media_download(
         file_name: None,
     }));
 
-    // Step 1: Resolve direct stream metadata with `yt-dlp -J`
-    if let Some(resolved) = resolve_media_json(&ytdlp_bin, &task.url, format, has_ffmpeg).await {
+    // Step 1: Resolve direct stream metadata with `yt-dlp -J` (bounded to 2 concurrent probes)
+    let proxy_url = proxy_url_from_settings(&settings);
+    if let Some(resolved) =
+        resolve_media_json(&ytdlp_bin, &task.url, format, has_ffmpeg, proxy_url.as_deref()).await
+    {
         if cancel_flag.load(Ordering::Relaxed) {
             emit_paused(&event_tx, &task, 0, task.total_size);
             return;
@@ -1048,6 +1187,101 @@ async fn run_ytdlp_fallback(
     ytdlp_bin: PathBuf,
     has_ffmpeg: bool,
 ) {
+    let mut use_cookies = false;
+    let mut force_ipv4 = false;
+
+    for attempt in 0..3 {
+        let cookie_file = if use_cookies {
+            task.cookies
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+                .and_then(|c| write_netscape_cookies(&task.url, c))
+        } else {
+            None
+        };
+
+        let status_label = if attempt == 0 {
+            "Connecting via yt-dlp..."
+        } else if use_cookies {
+            "Retrying with browser session cookies..."
+        } else {
+            "Retrying over IPv4..."
+        };
+
+        match run_ytdlp_attempt(
+            &task,
+            &settings,
+            &cancel_flag,
+            &event_tx,
+            &ytdlp_bin,
+            has_ffmpeg,
+            cookie_file.as_ref().map(|c| c.path.as_path()),
+            force_ipv4,
+            status_label,
+        )
+        .await
+        {
+            YtDlpOutcome::Completed | YtDlpOutcome::Cancelled => return,
+            YtDlpOutcome::Failed {
+                raw_err,
+                last_dl,
+                last_total,
+            } => {
+                // Retry once with browser cookies when YouTube triggers bot verification
+                if !use_cookies
+                    && is_bot_check_error(&raw_err)
+                    && task.cookies.as_deref().is_some_and(|c| !c.trim().is_empty())
+                {
+                    use_cookies = true;
+                    continue;
+                }
+                // Retry once over IPv4 when VPNs drop/blackhole IPv6 routing
+                if !force_ipv4 && is_transient_network_error(&raw_err) {
+                    force_ipv4 = true;
+                    continue;
+                }
+                let msg = friendly_ytdlp_error(&raw_err);
+                let _ = event_tx.send(EngineEvent::Failed(ProgressSnapshot {
+                    id: task.id,
+                    status: DownloadStatus::Error,
+                    total_size: last_total,
+                    downloaded: last_dl,
+                    resumable: true,
+                    speed_bps: 0,
+                    status_detail: "Error".to_string(),
+                    error_message: Some(msg),
+                    segments: task.segments,
+                    mime_type: task.mime_type,
+                    file_name: None,
+                }));
+                return;
+            }
+        }
+    }
+}
+
+enum YtDlpOutcome {
+    Completed,
+    Cancelled,
+    Failed {
+        raw_err: String,
+        last_dl: u64,
+        last_total: Option<u64>,
+    },
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_ytdlp_attempt(
+    task: &DownloadTask,
+    settings: &AppSettings,
+    cancel_flag: &Arc<AtomicBool>,
+    event_tx: &mpsc::UnboundedSender<EngineEvent>,
+    ytdlp_bin: &Path,
+    has_ffmpeg: bool,
+    cookie_file: Option<&Path>,
+    force_ipv4: bool,
+    initial_status: &str,
+) -> YtDlpOutcome {
     let task_id = task.id;
     let format = task.media_format.unwrap_or(MediaFormat::VideoBest);
     let conns = task.max_connections.clamp(1, 16);
@@ -1080,7 +1314,7 @@ async fn run_ytdlp_fallback(
         downloaded: task.downloaded,
         resumable: true,
         speed_bps: 0,
-        status_detail: "Connecting via yt-dlp...".to_string(),
+        status_detail: initial_status.to_string(),
         error_message: None,
         segments: make_segments_preview(
             conns,
@@ -1092,9 +1326,11 @@ async fn run_ytdlp_fallback(
         file_name: (!task.file_name.trim().is_empty()).then(|| task.file_name.clone()),
     }));
 
-    let mut cmd = hidden_command(&ytdlp_bin);
+    let mut cmd = hidden_command(ytdlp_bin);
     cmd.arg("--no-warnings")
         .arg("--no-playlist")
+        .arg("--playlist-items")
+        .arg("1")
         .arg("--continue")
         .arg("-N")
         .arg(conns.to_string())
@@ -1106,6 +1342,16 @@ async fn run_ytdlp_fallback(
         .arg("10")
         .arg("--fragment-retries")
         .arg("10");
+
+    if force_ipv4 {
+        cmd.arg("--force-ipv4");
+    }
+    if let Some(proxy) = proxy_url_from_settings(settings) {
+        cmd.arg("--proxy").arg(proxy);
+    }
+    if let Some(cf) = cookie_file {
+        cmd.arg("--cookies").arg(cf);
+    }
 
     for a in ytdlp_progress_args() {
         cmd.arg(a);
@@ -1142,28 +1388,20 @@ async fn run_ytdlp_fallback(
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            let _ = event_tx.send(EngineEvent::Failed(ProgressSnapshot {
-                id: task_id,
-                status: DownloadStatus::Error,
-                total_size: task.total_size,
-                downloaded: task.downloaded,
-                resumable: true,
-                speed_bps: 0,
-                status_detail: "Spawn failed".to_string(),
-                error_message: Some(format!("Failed to run yt-dlp: {e}")),
-                segments: task.segments,
-                mime_type: task.mime_type,
-                file_name: None,
-            }));
-            return;
+            return YtDlpOutcome::Failed {
+                raw_err: format!("Failed to run yt-dlp: {e}"),
+                last_dl: task.downloaded,
+                last_total: task.total_size,
+            };
         }
     };
 
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    let mut tracker = YtDlpProgressTracker::new(task.downloaded, task.total_size, expect_two_streams);
+    let mut tracker =
+        YtDlpProgressTracker::new(task.downloaded, task.total_size, expect_two_streams);
     let mut final_file_path: Option<PathBuf> = None;
-    let mut last_err = String::new();
+    let mut stderr_lines: Vec<String> = Vec::new();
     let mut last_emit = std::time::Instant::now() - std::time::Duration::from_secs(1);
 
     // Merge stdout and stderr into one line channel so progress updates are captured regardless
@@ -1207,7 +1445,7 @@ async fn run_ytdlp_fallback(
                             let (agg_dl, agg_total, agg_speed, detail) =
                                 tracker.on_event(dl, total, speed, &st);
                             let force_emit = st == "finished"
-                                || last_emit.elapsed() >= std::time::Duration::from_millis(80);
+                                || last_emit.elapsed() >= std::time::Duration::from_millis(200);
                             if force_emit {
                                 last_emit = std::time::Instant::now();
                                 let seg_status = if st == "finished" && !expect_two_streams {
@@ -1239,17 +1477,20 @@ async fn run_ytdlp_fallback(
                                 }));
                             }
                         } else if is_stderr && !l.trim().is_empty() {
-                            last_err = l;
+                            if stderr_lines.len() >= 40 {
+                                stderr_lines.remove(0);
+                            }
+                            stderr_lines.push(l);
                         }
                     }
                     None => break,
                 }
             }
-            _ = tokio::time::sleep(std::time::Duration::from_millis(120)) => {
+            _ = tokio::time::sleep(std::time::Duration::from_millis(160)) => {
                 if cancel_flag.load(Ordering::Relaxed) {
                     let _ = child.kill().await;
-                    emit_paused(&event_tx, &task, tracker.downloaded(), tracker.total());
-                    return;
+                    emit_paused(event_tx, task, tracker.downloaded(), tracker.total());
+                    return YtDlpOutcome::Cancelled;
                 }
             }
         }
@@ -1260,8 +1501,8 @@ async fn run_ytdlp_fallback(
 
     let status = child.wait().await;
     if cancel_flag.load(Ordering::Relaxed) {
-        emit_paused(&event_tx, &task, last_dl, last_total);
-        return;
+        emit_paused(event_tx, task, last_dl, last_total);
+        return YtDlpOutcome::Cancelled;
     }
 
     match status {
@@ -1291,50 +1532,29 @@ async fn run_ytdlp_fallback(
                     real_size,
                     SegmentStatus::Done,
                 ),
-                mime_type: task.mime_type,
+                mime_type: task.mime_type.clone(),
                 file_name: real_name,
             }));
+            YtDlpOutcome::Completed
         }
         Ok(s) => {
-            let raw_msg = if last_err.is_empty() {
+            let picked = pick_best_ytdlp_error(&stderr_lines);
+            let raw_err = if picked.is_empty() {
                 format!("yt-dlp exited with code {:?}", s.code())
             } else {
-                last_err.trim_start_matches("ERROR: ").to_string()
+                picked
             };
-            let msg = if raw_msg.contains("403") {
-                format!("{raw_msg} — Run ./install.sh to update yt-dlp")
-            } else {
-                raw_msg
-            };
-            let _ = event_tx.send(EngineEvent::Failed(ProgressSnapshot {
-                id: task_id,
-                status: DownloadStatus::Error,
-                total_size: last_total,
-                downloaded: last_dl,
-                resumable: true,
-                speed_bps: 0,
-                status_detail: "Error".to_string(),
-                error_message: Some(msg),
-                segments: task.segments,
-                mime_type: task.mime_type,
-                file_name: None,
-            }));
+            YtDlpOutcome::Failed {
+                raw_err,
+                last_dl,
+                last_total,
+            }
         }
-        Err(e) => {
-            let _ = event_tx.send(EngineEvent::Failed(ProgressSnapshot {
-                id: task_id,
-                status: DownloadStatus::Error,
-                total_size: last_total,
-                downloaded: last_dl,
-                resumable: true,
-                speed_bps: 0,
-                status_detail: "Error".to_string(),
-                error_message: Some(format!("yt-dlp wait failed: {e}")),
-                segments: task.segments,
-                mime_type: task.mime_type,
-                file_name: None,
-            }));
-        }
+        Err(e) => YtDlpOutcome::Failed {
+            raw_err: format!("yt-dlp wait failed: {e}"),
+            last_dl,
+            last_total,
+        },
     }
 }
 
