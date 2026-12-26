@@ -7,8 +7,8 @@ use crate::model::{
 };
 use futures_util::StreamExt;
 use reqwest::header::{
-    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, COOKIE, RANGE,
-    REFERER, RETRY_AFTER, USER_AGENT,
+    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, COOKIE, ETAG,
+    IF_RANGE, LAST_MODIFIED, RANGE, REFERER, RETRY_AFTER, USER_AGENT,
 };
 use reqwest::{Client, Proxy, StatusCode};
 use std::collections::VecDeque;
@@ -56,7 +56,13 @@ use tokio::task::JoinSet;
 use uuid::Uuid;
 
 const MIN_SEGMENT_SIZE: u64 = 256 * 1024;
-const MIN_SPLIT_REMAINING: u64 = 512 * 1024;
+/// Per-worker RAM buffer flushed in one positional write (reduces syscalls & lock contention ~25x).
+const WRITE_BUF_CAP: usize = 256 * 1024;
+/// Minimum remaining bytes required to split an active segment (strictly >= 2 * WRITE_BUF_CAP
+/// so dynamic work-stealing can never overlap an in-flight worker buffer).
+const MIN_SPLIT_REMAINING: u64 = 1024 * 1024;
+/// Flush partial worker buffers at least this often so live progress stays smooth on slow links.
+const FLUSH_INTERVAL: Duration = Duration::from_millis(180);
 /// Max time to wait for a server to answer a segment request before retrying.
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 /// If a connection delivers no data for this long, drop it and reconnect from the same offset.
@@ -81,6 +87,11 @@ pub struct ProgressSnapshot {
 
 #[derive(Debug, Clone)]
 pub enum EngineEvent {
+    Metadata {
+        id: Uuid,
+        etag: Option<String>,
+        last_modified: Option<String>,
+    },
     Progress(ProgressSnapshot),
     Completed(ProgressSnapshot),
     Paused(ProgressSnapshot),
@@ -90,6 +101,11 @@ pub enum EngineEvent {
 pub fn build_client(settings: &AppSettings) -> Result<Client, String> {
     let mut builder = Client::builder()
         .user_agent(&settings.user_agent)
+        .http1_only()
+        .tcp_nodelay(true)
+        .tcp_keepalive(Some(Duration::from_secs(30)))
+        .pool_max_idle_per_host(32)
+        .pool_idle_timeout(Duration::from_secs(60))
         .connect_timeout(Duration::from_secs(20))
         .redirect(reqwest::redirect::Policy::limited(10));
 
@@ -158,6 +174,8 @@ pub async fn probe_url(
     let mut resumable = false;
     let mut mime_type: Option<String> = None;
     let mut file_name: Option<String> = None;
+    let mut etag: Option<String> = None;
+    let mut last_modified: Option<String> = None;
 
     let mut need_range_probe = true;
     if let Ok(resp) = head_req.send().await {
@@ -169,6 +187,18 @@ pub async fn probe_url(
             }
             if let Some(ct) = headers.get(CONTENT_TYPE).and_then(|v| v.to_str().ok()) {
                 mime_type = Some(ct.split(';').next().unwrap_or(ct).trim().to_string());
+            }
+            if let Some(et) = headers.get(ETAG).and_then(|v| v.to_str().ok()) {
+                let s = et.trim();
+                if !s.is_empty() {
+                    etag = Some(s.to_string());
+                }
+            }
+            if let Some(lm) = headers.get(LAST_MODIFIED).and_then(|v| v.to_str().ok()) {
+                let s = lm.trim();
+                if !s.is_empty() {
+                    last_modified = Some(s.to_string());
+                }
             }
             if let Some(cl) = headers
                 .get(CONTENT_LENGTH)
@@ -215,6 +245,22 @@ pub async fn probe_url(
                 mime_type = Some(ct.split(';').next().unwrap_or(ct).trim().to_string());
             }
         }
+        if etag.is_none() {
+            if let Some(et) = headers.get(ETAG).and_then(|v| v.to_str().ok()) {
+                let s = et.trim();
+                if !s.is_empty() {
+                    etag = Some(s.to_string());
+                }
+            }
+        }
+        if last_modified.is_none() {
+            if let Some(lm) = headers.get(LAST_MODIFIED).and_then(|v| v.to_str().ok()) {
+                let s = lm.trim();
+                if !s.is_empty() {
+                    last_modified = Some(s.to_string());
+                }
+            }
+        }
 
         if resp.status() == StatusCode::PARTIAL_CONTENT {
             resumable = true;
@@ -246,8 +292,68 @@ pub async fn probe_url(
         total_size,
         resumable,
         mime_type,
+        etag,
+        last_modified,
         category,
     })
+}
+
+/// Picks a valid RFC 9110 `If-Range` validator token (strong ETag preferred over Last-Modified).
+pub fn choose_if_range_token(etag: Option<&str>, last_modified: Option<&str>) -> Option<String> {
+    if let Some(et) = etag.map(str::trim).filter(|s| !s.is_empty()) {
+        if !et.starts_with("W/") && !et.starts_with("w/") {
+            return Some(et.to_string());
+        }
+    }
+    last_modified
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+/// Strictly verifies that completed segments cover `[0, total_size)` contiguously with zero gaps
+/// or overlaps before finalizing a file.
+pub fn verify_segments_cover(segments: &[SegmentState], total_size: u64) -> Result<(), String> {
+    if total_size == 0 {
+        return Ok(());
+    }
+    if segments.is_empty() {
+        return Err("No download segments recorded".to_string());
+    }
+    let mut ranges: Vec<(u64, u64, u64)> = Vec::with_capacity(segments.len());
+    for seg in segments {
+        let Some(end) = seg.end else {
+            return Err("Open-ended segment cannot verify exact byte span".to_string());
+        };
+        if end < seg.start {
+            return Err(format!("Corrupt segment range {}-{end}", seg.start));
+        }
+        let expected_len = end - seg.start + 1;
+        if seg.downloaded != expected_len {
+            return Err(format!(
+                "Segment {} incomplete ({} / {} bytes)",
+                seg.id, seg.downloaded, expected_len
+            ));
+        }
+        ranges.push((seg.start, end, seg.downloaded));
+    }
+    ranges.sort_unstable_by_key(|r| r.0);
+
+    let mut cursor = 0u64;
+    for (start, end, _) in ranges {
+        if start != cursor {
+            return Err(format!(
+                "Segment continuity mismatch at byte {cursor} (got {start})"
+            ));
+        }
+        cursor = end.saturating_add(1);
+    }
+    if cursor != total_size {
+        return Err(format!(
+            "Final byte count mismatch: got {cursor} bytes, expected {total_size}"
+        ));
+    }
+    Ok(())
 }
 
 pub fn parse_content_range_total(header_val: &str) -> Option<u64> {
@@ -351,21 +457,27 @@ impl SharedState {
         }
     }
 
-    /// Splits the largest remaining active segment in half for dynamic work-stealing.
+    /// Splits the slowest/longest-ETA active segment in half for dynamic work-stealing.
     fn try_split_largest(&mut self) -> Option<usize> {
         if !self.resumable {
             return None;
         }
         let mut best_idx: Option<usize> = None;
-        let mut best_rem: u64 = 0;
+        let mut best_score: (u64, u64) = (0, 0);
         for (idx, seg) in self.segments.iter().enumerate() {
             if !matches!(seg.status, SegmentStatus::Receiving | SegmentStatus::Connecting) {
                 continue;
             }
             if let Some(rem) = seg.remaining() {
-                if rem >= MIN_SPLIT_REMAINING && rem > best_rem {
-                    best_rem = rem;
-                    best_idx = Some(idx);
+                if rem >= MIN_SPLIT_REMAINING {
+                    // Prioritize connections with the longest estimated time left (slow/stalled first)
+                    let eff_speed = seg.speed_bps.max(16 * 1024);
+                    let est_eta = rem / eff_speed;
+                    let score = (est_eta, rem);
+                    if score > best_score {
+                        best_score = score;
+                        best_idx = Some(idx);
+                    }
                 }
             }
         }
@@ -454,6 +566,9 @@ async fn run_download_impl(
     let mut resumable = task.resumable;
     let mut mime_type = task.mime_type.clone();
     let mut target_url = task.url.clone();
+    let mut etag = task.etag.clone();
+    let mut last_modified = task.last_modified.clone();
+    let mut remote_changed = false;
 
     let req_headers = RequestHeaders {
         referer: task.referer.clone(),
@@ -488,10 +603,36 @@ async fn run_download_impl(
             };
         match probe_res {
             Ok(probe) => {
+                if !task.segments.is_empty() {
+                    let size_changed = match (task.total_size, probe.total_size) {
+                        (Some(old), Some(new)) => old != new,
+                        _ => false,
+                    };
+                    let etag_changed = match (task.etag.as_deref(), probe.etag.as_deref()) {
+                        (Some(old), Some(new)) => old != new,
+                        _ => false,
+                    };
+                    if size_changed || etag_changed {
+                        remote_changed = true;
+                    }
+                }
                 target_url = probe.final_url;
                 total_size = probe.total_size;
                 resumable = probe.resumable;
                 mime_type = probe.mime_type;
+                if probe.etag.is_some() {
+                    etag = probe.etag;
+                }
+                if probe.last_modified.is_some() {
+                    last_modified = probe.last_modified;
+                }
+                if etag.is_some() || last_modified.is_some() {
+                    let _ = event_tx.send(EngineEvent::Metadata {
+                        id: task_id,
+                        etag: etag.clone(),
+                        last_modified: last_modified.clone(),
+                    });
+                }
             }
             Err(_) if total_size.is_some() && resumable => {
                 // Size & resume support already known — start connections right away; workers retry.
@@ -566,15 +707,16 @@ async fn run_download_impl(
         1
     };
 
-    let mut segments = if !task.segments.is_empty() && resumable {
+    let mut segments = if !task.segments.is_empty() && resumable && !remote_changed {
         task.segments.clone()
     } else {
-        // Non-resumable download restarts cleanly from byte 0
-        if !resumable {
-            let _ = file.set_len(0);
+        // Non-resumable or changed remote file restarts cleanly from byte 0
+        if !resumable || remote_changed {
+            let _ = file.set_len(total_size.unwrap_or(0));
         }
         plan_initial_segments(total_size, resumable, max_conns)
     };
+    let if_range_token = choose_if_range_token(etag.as_deref(), last_modified.as_deref());
 
     for seg in &mut segments {
         if seg.is_complete() {
@@ -655,10 +797,11 @@ async fn run_download_impl(
         spawn_segment_worker(
             &mut join_set,
             seg_idx,
-            Duration::from_millis((pos as u64) * 50),
+            Duration::from_millis((pos as u64) * 15),
             client.clone(),
             target_url.clone(),
             req_headers.clone(),
+            if_range_token.clone(),
             settings.retry_attempts,
             global_limiter.clone(),
             task_limiter.clone(),
@@ -686,6 +829,7 @@ async fn run_download_impl(
                                 client.clone(),
                                 target_url.clone(),
                                 req_headers.clone(),
+                                if_range_token.clone(),
                                 settings.retry_attempts,
                                 global_limiter.clone(),
                                 task_limiter.clone(),
@@ -703,6 +847,7 @@ async fn run_download_impl(
                                 client.clone(),
                                 target_url.clone(),
                                 req_headers.clone(),
+                                if_range_token.clone(),
                                 settings.retry_attempts,
                                 global_limiter.clone(),
                                 task_limiter.clone(),
@@ -731,6 +876,7 @@ async fn run_download_impl(
                                 client.clone(),
                                 target_url.clone(),
                                 req_headers.clone(),
+                                if_range_token.clone(),
                                 settings.retry_attempts,
                                 global_limiter.clone(),
                                 task_limiter.clone(),
@@ -790,9 +936,37 @@ async fn run_download_impl(
         return;
     }
 
-    // Verify completion
+    // Verify exact byte-range continuity & disk size before finalizing
     let all_done = final_guard.segments.iter().all(|s| s.is_complete());
     if all_done {
+        if let Some(expected) = final_guard.total_size {
+            if let Err(err) = verify_segments_cover(&final_guard.segments, expected) {
+                final_guard.status = DownloadStatus::Error;
+                final_guard.error_message = Some(format!("Integrity check failed: {err}"));
+                final_guard.status_detail = "Integrity error".to_string();
+                let snap = final_guard.snapshot(task_id);
+                let _ = event_tx.send(EngineEvent::Failed(snap));
+                return;
+            }
+            match file.metadata() {
+                Ok(meta) if meta.len() < expected => {
+                    final_guard.status = DownloadStatus::Error;
+                    final_guard.error_message = Some(format!(
+                        "Integrity check failed: disk file {} bytes < expected {} bytes",
+                        meta.len(),
+                        expected
+                    ));
+                    final_guard.status_detail = "Integrity error".to_string();
+                    let snap = final_guard.snapshot(task_id);
+                    let _ = event_tx.send(EngineEvent::Failed(snap));
+                    return;
+                }
+                Ok(meta) if meta.len() > expected => {
+                    let _ = file.set_len(expected);
+                }
+                _ => {}
+            }
+        }
         let dl_total = final_guard.downloaded_total();
         if final_guard.total_size.is_none() {
             final_guard.total_size = Some(dl_total);
@@ -844,6 +1018,72 @@ fn step_down_concurrency(effective_max: &AtomicUsize) -> usize {
     1
 }
 
+async fn flush_worker_buf(
+    write_buf: &mut Vec<u8>,
+    seg_idx: usize,
+    file: &Arc<File>,
+    shared: &Arc<Mutex<SharedState>>,
+    window_start: &mut Instant,
+    window_bytes: &mut u64,
+) -> Result<bool, String> {
+    if write_buf.is_empty() {
+        return Ok(false);
+    }
+
+    let (write_offset, write_len, reached_end) = {
+        let mut g = shared.lock().await;
+        let seg = &mut g.segments[seg_idx];
+        let offset = seg.current_offset();
+        if let Some(end) = seg.end {
+            if offset > end {
+                seg.status = SegmentStatus::Done;
+                seg.speed_bps = 0;
+                write_buf.clear();
+                return Ok(true);
+            }
+            let allowed = (end - offset + 1).min(write_buf.len() as u64) as usize;
+            let done = offset + allowed as u64 > end;
+            (offset, allowed, done)
+        } else {
+            (offset, write_buf.len(), false)
+        }
+    };
+
+    if write_len > 0 {
+        if let Err(e) = write_at_all(file, &write_buf[..write_len], write_offset) {
+            let msg = format!("Disk write error: {e}");
+            let mut g = shared.lock().await;
+            g.segments[seg_idx].status = SegmentStatus::Error(msg.clone());
+            return Err(msg);
+        }
+
+        *window_bytes += write_len as u64;
+        let elapsed = window_start.elapsed().as_secs_f64();
+        let new_speed = if elapsed >= 0.25 {
+            let s = (*window_bytes as f64 / elapsed) as u64;
+            *window_start = Instant::now();
+            *window_bytes = 0;
+            Some(s)
+        } else {
+            None
+        };
+
+        let mut g = shared.lock().await;
+        let seg = &mut g.segments[seg_idx];
+        seg.downloaded += write_len as u64;
+        if let Some(s) = new_speed {
+            seg.speed_bps = s;
+        }
+        if reached_end {
+            seg.status = SegmentStatus::Done;
+            seg.speed_bps = 0;
+        }
+    }
+
+    write_buf.clear();
+    Ok(reached_end)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn spawn_segment_worker(
     join_set: &mut JoinSet<Result<WorkerOutcome, String>>,
@@ -852,6 +1092,7 @@ fn spawn_segment_worker(
     client: Client,
     url: String,
     req_headers: RequestHeaders,
+    if_range_token: Option<String>,
     retry_attempts: u32,
     global_limiter: SpeedLimiter,
     task_limiter: SpeedLimiter,
@@ -869,6 +1110,7 @@ fn spawn_segment_worker(
         }
         let max_retries = retry_attempts.max(1);
         let mut attempt = 0u32;
+        let mut write_buf: Vec<u8> = Vec::with_capacity(WRITE_BUF_CAP);
 
         loop {
             if cancel_flag.load(Ordering::Relaxed) {
@@ -893,6 +1135,9 @@ fn spawn_segment_worker(
             if use_range {
                 if let Some(end) = target_end {
                     req = req.header(RANGE, format!("bytes={start_offset}-{end}"));
+                    if let Some(token) = if_range_token.as_deref() {
+                        req = req.header(IF_RANGE, token);
+                    }
                 }
             }
 
@@ -922,7 +1167,12 @@ fn spawn_segment_worker(
 
             let status = resp.status();
             if use_range && start_offset > 0 && status == StatusCode::OK {
-                let msg = "Server ignored Range header (HTTP 200 OK)".to_string();
+                let msg = if if_range_token.is_some() {
+                    "Remote file changed on server — click Redownload for the updated file"
+                        .to_string()
+                } else {
+                    "Server ignored Range header (HTTP 200 OK)".to_string()
+                };
                 let mut g = shared.lock().await;
                 g.segments[seg_idx].status = SegmentStatus::Error(msg.clone());
                 return Err(msg);
@@ -1005,21 +1255,65 @@ fn spawn_segment_worker(
             let mut window_start = Instant::now();
             let mut window_bytes = 0u64;
             let mut last_data = Instant::now();
+            let mut last_flush = Instant::now();
+            write_buf.clear();
             let stream_err: Option<String>;
 
             loop {
                 if cancel_flag.load(Ordering::Relaxed) {
+                    let _ = flush_worker_buf(
+                        &mut write_buf,
+                        seg_idx,
+                        &file,
+                        &shared,
+                        &mut window_start,
+                        &mut window_bytes,
+                    )
+                    .await;
                     return Ok(WorkerOutcome::Done);
                 }
 
                 let next = tokio::select! {
                     item = stream.next() => item,
-                    _ = tokio::time::sleep(Duration::from_millis(250)) => {
+                    _ = tokio::time::sleep(Duration::from_millis(200)) => {
+                        if !write_buf.is_empty() && last_flush.elapsed() >= FLUSH_INTERVAL {
+                            let done = flush_worker_buf(
+                                &mut write_buf,
+                                seg_idx,
+                                &file,
+                                &shared,
+                                &mut window_start,
+                                &mut window_bytes,
+                            )
+                            .await?;
+                            last_flush = Instant::now();
+                            if done {
+                                return Ok(WorkerOutcome::Done);
+                            }
+                        }
                         if cancel_flag.load(Ordering::Relaxed) {
+                            let _ = flush_worker_buf(
+                                &mut write_buf,
+                                seg_idx,
+                                &file,
+                                &shared,
+                                &mut window_start,
+                                &mut window_bytes,
+                            )
+                            .await;
                             return Ok(WorkerOutcome::Done);
                         }
                         // Frozen connection: drop it and reconnect from the current offset
                         if last_data.elapsed() >= STALL_TIMEOUT {
+                            let _ = flush_worker_buf(
+                                &mut write_buf,
+                                seg_idx,
+                                &file,
+                                &shared,
+                                &mut window_start,
+                                &mut window_bytes,
+                            )
+                            .await;
                             stream_err = Some("Connection stalled — reconnecting".to_string());
                             break;
                         }
@@ -1045,72 +1339,72 @@ fn spawn_segment_worker(
                         task_limiter.acquire(chunk.len()).await;
                         last_data = Instant::now();
                         if cancel_flag.load(Ordering::Relaxed) {
+                            let _ = flush_worker_buf(
+                                &mut write_buf,
+                                seg_idx,
+                                &file,
+                                &shared,
+                                &mut window_start,
+                                &mut window_bytes,
+                            )
+                            .await;
                             return Ok(WorkerOutcome::Done);
                         }
 
-                        // Check current dynamic boundary under lock before writing.
-                        let (write_offset, write_len, reached_end) = {
-                            let g = shared.lock().await;
-                            let seg = &g.segments[seg_idx];
-                            let offset = seg.current_offset();
-                            if let Some(end) = seg.end {
-                                if offset > end {
-                                    (offset, 0, true)
-                                } else {
-                                    let allowed = (end - offset + 1).min(chunk.len() as u64) as usize;
-                                    let done = offset + allowed as u64 > end;
-                                    (offset, allowed, done)
+                        // Feed chunk in <= WRITE_BUF_CAP slices so write_buf never exceeds WRITE_BUF_CAP
+                        let mut slice = chunk.as_ref();
+                        while !slice.is_empty() {
+                            let room = WRITE_BUF_CAP.saturating_sub(write_buf.len());
+                            let take = room.min(slice.len());
+                            write_buf.extend_from_slice(&slice[..take]);
+                            slice = &slice[take..];
+
+                            if write_buf.len() >= WRITE_BUF_CAP
+                                || last_flush.elapsed() >= FLUSH_INTERVAL
+                            {
+                                let done = flush_worker_buf(
+                                    &mut write_buf,
+                                    seg_idx,
+                                    &file,
+                                    &shared,
+                                    &mut window_start,
+                                    &mut window_bytes,
+                                )
+                                .await?;
+                                last_flush = Instant::now();
+                                if done {
+                                    return Ok(WorkerOutcome::Done);
                                 }
-                            } else {
-                                (offset, chunk.len(), false)
                             }
-                        };
-
-                        if write_len > 0 {
-                            if let Err(e) = write_at_all(&file, &chunk[..write_len], write_offset) {
-                                let msg = format!("Disk write error: {e}");
-                                let mut g = shared.lock().await;
-                                g.segments[seg_idx].status = SegmentStatus::Error(msg.clone());
-                                return Err(msg);
-                            }
-
-                            window_bytes += write_len as u64;
-                            let elapsed = window_start.elapsed().as_secs_f64();
-                            let new_speed = if elapsed >= 0.25 {
-                                let s = (window_bytes as f64 / elapsed) as u64;
-                                window_start = Instant::now();
-                                window_bytes = 0;
-                                Some(s)
-                            } else {
-                                None
-                            };
-
-                            let mut g = shared.lock().await;
-                            let seg = &mut g.segments[seg_idx];
-                            seg.downloaded += write_len as u64;
-                            if let Some(s) = new_speed {
-                                seg.speed_bps = s;
-                            }
-                            if reached_end {
-                                seg.status = SegmentStatus::Done;
-                                seg.speed_bps = 0;
-                            }
-                        } else if reached_end {
-                            let mut g = shared.lock().await;
-                            g.segments[seg_idx].status = SegmentStatus::Done;
-                            g.segments[seg_idx].speed_bps = 0;
-                        }
-
-                        if reached_end {
-                            return Ok(WorkerOutcome::Done);
                         }
                     }
                     Some(Err(e)) => {
+                        let _ = flush_worker_buf(
+                            &mut write_buf,
+                            seg_idx,
+                            &file,
+                            &shared,
+                            &mut window_start,
+                            &mut window_bytes,
+                        )
+                        .await;
                         stream_err = Some(format!("{e}"));
                         break;
                     }
                     None => {
-                        // EOF reached
+                        // EOF reached: flush remaining buffered bytes first
+                        let done = flush_worker_buf(
+                            &mut write_buf,
+                            seg_idx,
+                            &file,
+                            &shared,
+                            &mut window_start,
+                            &mut window_bytes,
+                        )
+                        .await?;
+                        if done {
+                            return Ok(WorkerOutcome::Done);
+                        }
                         let mut g = shared.lock().await;
                         let seg = &mut g.segments[seg_idx];
                         if seg.end.is_none() || seg.is_complete() {

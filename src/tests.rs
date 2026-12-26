@@ -174,6 +174,8 @@ async fn segmented_download_matches_payload_byte_for_byte() {
         max_connections: 4,
         segments: Vec::new(),
         mime_type: None,
+        etag: None,
+        last_modified: None,
         referer: None,
         cookies: None,
         user_agent: None,
@@ -238,6 +240,8 @@ async fn non_range_server_falls_back_to_single_stream() {
         max_connections: 8,
         segments: Vec::new(),
         mime_type: None,
+        etag: None,
+        last_modified: None,
         referer: None,
         cookies: None,
         user_agent: None,
@@ -323,6 +327,8 @@ async fn pause_and_resume_completes_byte_for_byte() {
         max_connections: 4,
         segments: plan_initial_segments(Some(payload.len() as u64), true, 4),
         mime_type: None,
+        etag: None,
+        last_modified: None,
         referer: None,
         cookies: None,
         user_agent: None,
@@ -467,6 +473,8 @@ async fn custom_cookies_and_user_agent_sent_to_server() {
         max_connections: 1,
         segments: Vec::new(),
         mime_type: None,
+        etag: None,
+        last_modified: None,
         referer: Some("https://site.test/dl".to_string()),
         cookies: Some("auth=secret_token".to_string()),
         user_agent: Some("MyBrowser/130.0".to_string()),
@@ -653,6 +661,8 @@ async fn rate_limited_server_backs_off_and_completes_byte_for_byte() {
         downloaded: 0,
         resumable: true,
         mime_type: None,
+        etag: None,
+        last_modified: None,
         error_message: None,
         created_at: Local::now(),
         last_try: Local::now(),
@@ -842,4 +852,90 @@ fn extracts_real_filename_from_signed_cdn_redirects_and_detects_uuid() {
 
     let s3_url = "https://cdn.example.com/objects/9b592107-2b22-49de-ad6a-fb1148aadd19?filename=setup-installer.exe";
     assert_eq!(extract_filename_from_url(s3_url), "setup-installer.exe");
+}
+
+#[test]
+fn sha256_vectors_and_file_hash() {
+    use crate::checksum::{sha256_bytes, sha256_file};
+
+    assert_eq!(
+        sha256_bytes(b""),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+    assert_eq!(
+        sha256_bytes(b"abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(
+        sha256_bytes(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    );
+
+    let tmp = std::env::temp_dir().join(format!("idmrs_sha_{}", Uuid::new_v4()));
+    let big = vec![b'A'; 300_000];
+    std::fs::write(&tmp, &big).unwrap();
+    assert_eq!(sha256_file(&tmp).unwrap(), sha256_bytes(&big));
+    let _ = std::fs::remove_file(&tmp);
+}
+
+#[test]
+fn segment_cover_integrity_and_if_range_tokens() {
+    use crate::engine::{choose_if_range_token, verify_segments_cover};
+    use crate::model::{SegmentState, SegmentStatus};
+
+    // Strong ETag preferred; weak ETag falls back to Last-Modified
+    assert_eq!(
+        choose_if_range_token(Some("\"abc123\""), Some("Wed, 21 Oct 2026 07:28:00 GMT")).as_deref(),
+        Some("\"abc123\"")
+    );
+    assert_eq!(
+        choose_if_range_token(Some("W/\"weak\""), Some("Wed, 21 Oct 2026 07:28:00 GMT")).as_deref(),
+        Some("Wed, 21 Oct 2026 07:28:00 GMT")
+    );
+    assert_eq!(choose_if_range_token(Some("W/\"weak\""), None), None);
+
+    // Valid contiguous cover (even unsorted due to dynamic work-stealing)
+    let ok_segs = vec![
+        SegmentState {
+            id: 3,
+            start: 500,
+            end: Some(999),
+            downloaded: 500,
+            speed_bps: 0,
+            status: SegmentStatus::Done,
+        },
+        SegmentState {
+            id: 1,
+            start: 0,
+            end: Some(499),
+            downloaded: 500,
+            speed_bps: 0,
+            status: SegmentStatus::Done,
+        },
+    ];
+    assert!(verify_segments_cover(&ok_segs, 1000).is_ok());
+
+    // Gap at byte 500 must fail
+    let mut gapped = ok_segs.clone();
+    gapped[0].start = 501;
+    gapped[0].downloaded = 499;
+    assert!(verify_segments_cover(&gapped, 1000).is_err());
+
+    // Wrong total length must fail
+    assert!(verify_segments_cover(&ok_segs, 1001).is_err());
+}
+
+#[test]
+fn parallel_stream_connection_allocation() {
+    use crate::media::split_stream_connections;
+
+    let (v8, a8) = split_stream_connections(90_000_000, 15_000_000, 8);
+    assert_eq!(v8 + a8, 8);
+    assert!(v8 >= 6 && a8 >= 1);
+
+    let (v16, a16) = split_stream_connections(100_000_000, 20_000_000, 16);
+    assert_eq!(v16 + a16, 16);
+    assert!(v16 >= 12 && a16 >= 2);
+
+    assert_eq!(split_stream_connections(100, 20, 1), (1, 1));
 }

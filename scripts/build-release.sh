@@ -117,7 +117,7 @@ cp -a "$ROOT_DIR/Cargo.toml" "$UNI_DIR/Cargo.toml"
 cp -a "$ROOT_DIR/THIRD_PARTY_NOTICES.txt" "$UNI_DIR/THIRD_PARTY_NOTICES.txt"
 find "$UNI_DIR" -type d -exec chmod 755 {} +
 
-tar -C "$WORK_DIR" -czf "$DIST_DIR/${UNI_NAME}.tar.gz" "$UNI_NAME"
+GZIP=-9 tar -C "$WORK_DIR" -czf "$DIST_DIR/${UNI_NAME}.tar.gz" "$UNI_NAME"
 echo "  Created dist/${UNI_NAME}.tar.gz"
 
 # ------------------------------------------------------------------
@@ -329,7 +329,7 @@ EOF
   chmod 644 "$DEB_DIR/DEBIAN/control" "$DEB_DIR/usr/share/applications/idm-rs.desktop" \
     "$DEB_DIR/usr/lib/mozilla/native-messaging-hosts/com.idmrs.host.json"
   chmod 755 "$DEB_DIR/DEBIAN" "$DEB_DIR/DEBIAN/postinst" "$DEB_DIR/DEBIAN/postrm"
-  dpkg-deb --build --root-owner-group "$DEB_DIR" "$DIST_DIR/${DEB_NAME}.deb" >/dev/null
+  dpkg-deb --build -Zxz -z9 --root-owner-group "$DEB_DIR" "$DIST_DIR/${DEB_NAME}.deb" >/dev/null
   echo "  Created dist/${DEB_NAME}.deb"
 fi
 

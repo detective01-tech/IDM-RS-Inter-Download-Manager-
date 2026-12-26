@@ -245,6 +245,10 @@ pub struct DownloadTask {
     pub max_connections: usize,
     pub segments: Vec<SegmentState>,
     pub mime_type: Option<String>,
+    #[serde(default)]
+    pub etag: Option<String>,
+    #[serde(default)]
+    pub last_modified: Option<String>,
     pub referer: Option<String>,
     #[serde(default)]
     pub cookies: Option<String>,
@@ -336,6 +340,10 @@ pub struct ProbeResult {
     pub total_size: Option<u64>,
     pub resumable: bool,
     pub mime_type: Option<String>,
+    #[serde(default)]
+    pub etag: Option<String>,
+    #[serde(default)]
+    pub last_modified: Option<String>,
     pub category: Category,
 }
 

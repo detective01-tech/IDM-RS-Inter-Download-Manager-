@@ -1,6 +1,6 @@
 [package]
 name = "idm-rs"
-version = "0.9.2"
+version = "0.9.3"
 edition = "2021"
 default-run = "idm-rs"
 description = "Classic Internet Download Manager (IDM) recreation for Linux and Windows in pure Rust"
@@ -59,3 +59,10 @@ eframe = { version = "0.31", default-features = false, features = [
 ] }
 arboard = { version = "3", features = ["wayland-data-control"] }
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

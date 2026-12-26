@@ -914,6 +914,190 @@ async fn preflight_range_ok(
     }
 }
 
+/// Allocates total connections across parallel video & audio streams proportionally by size.
+pub fn split_stream_connections(video_size: u64, audio_size: u64, total_conns: usize) -> (usize, usize) {
+    let total = total_conns.clamp(1, 32);
+    if total <= 1 {
+        return (1, 1);
+    }
+    let sum = video_size.saturating_add(audio_size);
+    if sum == 0 {
+        let a = (total / 4).max(1);
+        return (total - a, a);
+    }
+    let ideal_audio = ((total as u128 * audio_size as u128 + (sum as u128 / 2)) / sum as u128) as usize;
+    let max_audio = (total / 2).max(1);
+    let audio_conns = ideal_audio.clamp(1, max_audio);
+    let video_conns = total.saturating_sub(audio_conns).max(1);
+    (video_conns, audio_conns)
+}
+
+fn extract_stream_resume_segments(
+    saved: &[SegmentState],
+    stream_idx: usize,
+    stream_size: Option<u64>,
+    video_size: u64,
+    sub_part_exists: bool,
+) -> Vec<SegmentState> {
+    let Some(fsz) = stream_size else {
+        return Vec::new();
+    };
+    if !sub_part_exists || saved.is_empty() || fsz == 0 {
+        return Vec::new();
+    }
+
+    if stream_idx == 0 {
+        let v_segs: Vec<SegmentState> = saved
+            .iter()
+            .filter(|s| s.end.is_some_and(|e| e < fsz))
+            .cloned()
+            .collect();
+        let max_end = v_segs.iter().filter_map(|s| s.end).max();
+        if max_end == Some(fsz - 1) {
+            return v_segs;
+        }
+        return Vec::new();
+    }
+
+    // Stream 1 (audio): try unified shifted segments [video_size .. video_size + audio_size)
+    let shifted: Vec<SegmentState> = saved
+        .iter()
+        .filter(|s| s.start >= video_size && s.end.is_some_and(|e| e < video_size.saturating_add(fsz)))
+        .enumerate()
+        .map(|(i, s)| SegmentState {
+            id: i + 1,
+            start: s.start - video_size,
+            end: s.end.map(|e| e - video_size),
+            downloaded: s.downloaded,
+            speed_bps: 0,
+            status: s.status.clone(),
+        })
+        .collect();
+    if shifted.iter().filter_map(|s| s.end).max() == Some(fsz - 1) {
+        return shifted;
+    }
+
+    // Legacy fallback: unshifted saved audio segments
+    let max_end = saved.iter().filter_map(|s| s.end).max();
+    let min_start = saved.iter().map(|s| s.start).min();
+    if min_start == Some(0) && max_end == Some(fsz - 1) {
+        return saved.to_vec();
+    }
+    Vec::new()
+}
+
+struct DualStreamProgress {
+    video_size: u64,
+    audio_size: u64,
+    video_dl: u64,
+    audio_dl: u64,
+    video_speed: u64,
+    audio_speed: u64,
+    video_done: bool,
+    audio_done: bool,
+    video_segs: Vec<SegmentState>,
+    audio_segs: Vec<SegmentState>,
+    last_emit: std::time::Instant,
+}
+
+impl DualStreamProgress {
+    fn build_snapshot(&self, task_id: uuid::Uuid, fname: &str, paused: bool) -> ProgressSnapshot {
+        let combined = self.video_size.saturating_add(self.audio_size);
+        let mut segments = Vec::with_capacity(self.video_segs.len() + self.audio_segs.len() + 2);
+
+        if self.video_segs.is_empty() && self.video_size > 0 {
+            segments.push(SegmentState {
+                id: 1,
+                start: 0,
+                end: Some(self.video_size - 1),
+                downloaded: self.video_dl.min(self.video_size),
+                speed_bps: self.video_speed,
+                status: if self.video_done {
+                    SegmentStatus::Done
+                } else if paused {
+                    SegmentStatus::Paused
+                } else {
+                    SegmentStatus::Connecting
+                },
+            });
+        } else {
+            for (i, s) in self.video_segs.iter().enumerate() {
+                let mut seg = s.clone();
+                seg.id = i + 1;
+                if paused && !seg.is_complete() {
+                    seg.status = SegmentStatus::Paused;
+                    seg.speed_bps = 0;
+                }
+                segments.push(seg);
+            }
+        }
+
+        let id_offset = segments.len();
+        if self.audio_segs.is_empty() && self.audio_size > 0 {
+            segments.push(SegmentState {
+                id: id_offset + 1,
+                start: self.video_size,
+                end: Some(combined - 1),
+                downloaded: self.audio_dl.min(self.audio_size),
+                speed_bps: self.audio_speed,
+                status: if self.audio_done {
+                    SegmentStatus::Done
+                } else if paused {
+                    SegmentStatus::Paused
+                } else {
+                    SegmentStatus::Connecting
+                },
+            });
+        } else {
+            for (i, s) in self.audio_segs.iter().enumerate() {
+                let mut seg = s.clone();
+                seg.id = id_offset + i + 1;
+                seg.start = seg.start.saturating_add(self.video_size);
+                seg.end = seg.end.map(|e| e.saturating_add(self.video_size));
+                if paused && !seg.is_complete() {
+                    seg.status = SegmentStatus::Paused;
+                    seg.speed_bps = 0;
+                }
+                segments.push(seg);
+            }
+        }
+
+        let detail = if paused {
+            "Paused".to_string()
+        } else if !self.video_done && !self.audio_done {
+            "Receiving video & audio streams...".to_string()
+        } else if !self.video_done {
+            "Receiving video stream...".to_string()
+        } else if !self.audio_done {
+            "Receiving audio stream...".to_string()
+        } else {
+            "Merging video + audio streams...".to_string()
+        };
+
+        ProgressSnapshot {
+            id: task_id,
+            status: if paused {
+                DownloadStatus::Paused
+            } else {
+                DownloadStatus::Downloading
+            },
+            total_size: Some(combined),
+            downloaded: self.video_dl.saturating_add(self.audio_dl),
+            resumable: true,
+            speed_bps: if paused {
+                0
+            } else {
+                self.video_speed.saturating_add(self.audio_speed)
+            },
+            status_detail: detail,
+            error_message: None,
+            segments,
+            mime_type: None,
+            file_name: Some(fname.to_string()),
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn download_direct_streams_segmented(
     task: &DownloadTask,
@@ -931,6 +1115,258 @@ async fn download_direct_streams_segmented(
     let mut temp_files: Vec<PathBuf> = Vec::new();
     let mut offset_bytes = 0u64;
 
+    // Fast parallel 2-stream path: download Video and Audio simultaneously with a unified
+    // 0..combined_total segment map so both finish in minimum time and the segmented bar spans 100%!
+    if resolved.streams.len() == 2 && task.max_connections >= 2 {
+        if let (Some(video_size), Some(audio_size)) =
+            (resolved.streams[0].filesize, resolved.streams[1].filesize)
+        {
+            if video_size > 0 && audio_size > 0 {
+                let (v_conns, a_conns) =
+                    split_stream_connections(video_size, audio_size, task.max_connections.max(1));
+                let v_name = format!(".idmrs_{}_0.{}", task.id, resolved.streams[0].ext);
+                let a_name = format!(".idmrs_{}_1.{}", task.id, resolved.streams[1].ext);
+                let v_path = task.save_dir.join(&v_name);
+                let a_path = task.save_dir.join(&a_name);
+                temp_files.push(v_path.clone());
+                temp_files.push(a_path.clone());
+
+                let v_already_done =
+                    fs::metadata(&v_path).map(|m| m.len() == video_size).unwrap_or(false);
+                let a_already_done =
+                    fs::metadata(&a_path).map(|m| m.len() == audio_size).unwrap_or(false);
+
+                let v_part = task.save_dir.join(format!("{v_name}.idmpart"));
+                let a_part = task.save_dir.join(format!("{a_name}.idmpart"));
+                let v_resume = if v_already_done {
+                    Vec::new()
+                } else {
+                    extract_stream_resume_segments(
+                        &task.segments,
+                        0,
+                        Some(video_size),
+                        video_size,
+                        v_part.exists(),
+                    )
+                };
+                let a_resume = if a_already_done {
+                    Vec::new()
+                } else {
+                    extract_stream_resume_segments(
+                        &task.segments,
+                        1,
+                        Some(audio_size),
+                        video_size,
+                        a_part.exists(),
+                    )
+                };
+
+                let dual = Arc::new(tokio::sync::Mutex::new(DualStreamProgress {
+                    video_size,
+                    audio_size,
+                    video_dl: if v_already_done {
+                        video_size
+                    } else {
+                        v_resume.iter().map(|s| s.downloaded).sum()
+                    },
+                    audio_dl: if a_already_done {
+                        audio_size
+                    } else {
+                        a_resume.iter().map(|s| s.downloaded).sum()
+                    },
+                    video_speed: 0,
+                    audio_speed: 0,
+                    video_done: v_already_done,
+                    audio_done: a_already_done,
+                    video_segs: v_resume.clone(),
+                    audio_segs: a_resume.clone(),
+                    last_emit: std::time::Instant::now() - std::time::Duration::from_secs(1),
+                }));
+
+                let sub_cancel = Arc::new(AtomicBool::new(false));
+                let stop_watch = Arc::new(AtomicBool::new(false));
+                let watch_outer = cancel_flag.clone();
+                let watch_sub = sub_cancel.clone();
+                let watch_done = stop_watch.clone();
+                let watch_task = tokio::spawn(async move {
+                    while !watch_done.load(Ordering::Relaxed) {
+                        if watch_outer.load(Ordering::Relaxed) {
+                            watch_sub.store(true, Ordering::Relaxed);
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+                    }
+                });
+
+                let is_yt = is_youtube_url(&task.url);
+                let mut stream_handles = Vec::new();
+                let configs = [
+                    (0usize, &resolved.streams[0], v_name, video_size, v_conns, v_already_done, v_resume),
+                    (1usize, &resolved.streams[1], a_name, audio_size, a_conns, a_already_done, a_resume),
+                ];
+
+                for (idx, stream, tmp_name, fsz, conns, already_done, resume_segs) in configs {
+                    if already_done {
+                        continue;
+                    }
+                    let resume_dl: u64 = resume_segs.iter().map(|s| s.downloaded).sum();
+                    let sub_task = DownloadTask {
+                        id: task.id,
+                        url: stream.url.clone(),
+                        file_name: tmp_name,
+                        save_dir: task.save_dir.clone(),
+                        category: task.category,
+                        description: task.description.clone(),
+                        total_size: Some(fsz),
+                        downloaded: resume_dl,
+                        resumable: true,
+                        status: DownloadStatus::Queued,
+                        error_message: None,
+                        last_try: task.last_try,
+                        created_at: task.created_at,
+                        max_connections: conns,
+                        segments: resume_segs,
+                        mime_type: None,
+                        etag: None,
+                        last_modified: None,
+                        referer: stream.referer.clone(),
+                        cookies: if is_yt { None } else { task.cookies.clone() },
+                        user_agent: stream.user_agent.clone(),
+                        media_format: None,
+                        auth_user: None,
+                        auth_password: None,
+                        per_task_limit_enabled: task.per_task_limit_enabled,
+                        per_task_limit_kbps: task.per_task_limit_kbps,
+                        on_complete: task.on_complete,
+                        show_progress_window: task.show_progress_window,
+                        speed_bps: 0,
+                        status_detail: String::new(),
+                    };
+
+                    let (sub_tx, mut sub_rx) = mpsc::unbounded_channel();
+                    let dual_c = dual.clone();
+                    let fwd_tx = event_tx.clone();
+                    let fname = target_name.to_string();
+                    let task_id = task.id;
+                    let fail_cancel = sub_cancel.clone();
+
+                    let fwd = tokio::spawn(async move {
+                        let mut ok = false;
+                        while let Some(ev) = sub_rx.recv().await {
+                            match ev {
+                                EngineEvent::Metadata { .. } => {}
+                                EngineEvent::Progress(snap) => {
+                                    let has_403 = snap.segments.iter().any(|s| {
+                                        matches!(&s.status, SegmentStatus::Error(e) if e.contains("403"))
+                                    });
+                                    if has_403 {
+                                        continue;
+                                    }
+                                    let mut g = dual_c.lock().await;
+                                    if idx == 0 {
+                                        g.video_dl = snap.downloaded;
+                                        g.video_speed = snap.speed_bps;
+                                        g.video_segs = snap.segments;
+                                    } else {
+                                        g.audio_dl = snap.downloaded;
+                                        g.audio_speed = snap.speed_bps;
+                                        g.audio_segs = snap.segments;
+                                    }
+                                    if g.last_emit.elapsed() >= std::time::Duration::from_millis(180) {
+                                        g.last_emit = std::time::Instant::now();
+                                        let combined_snap = g.build_snapshot(task_id, &fname, false);
+                                        let _ = fwd_tx.send(EngineEvent::Progress(combined_snap));
+                                    }
+                                }
+                                EngineEvent::Completed(snap) => {
+                                    ok = true;
+                                    let mut g = dual_c.lock().await;
+                                    if idx == 0 {
+                                        g.video_dl = snap.downloaded;
+                                        g.video_speed = 0;
+                                        g.video_done = true;
+                                        g.video_segs = snap.segments;
+                                    } else {
+                                        g.audio_dl = snap.downloaded;
+                                        g.audio_speed = 0;
+                                        g.audio_done = true;
+                                        g.audio_segs = snap.segments;
+                                    }
+                                    g.last_emit = std::time::Instant::now();
+                                    let combined_snap = g.build_snapshot(task_id, &fname, false);
+                                    let _ = fwd_tx.send(EngineEvent::Progress(combined_snap));
+                                }
+                                EngineEvent::Paused(snap) => {
+                                    let mut g = dual_c.lock().await;
+                                    if idx == 0 {
+                                        g.video_dl = snap.downloaded;
+                                        g.video_speed = 0;
+                                        g.video_segs = snap.segments;
+                                    } else {
+                                        g.audio_dl = snap.downloaded;
+                                        g.audio_speed = 0;
+                                        g.audio_segs = snap.segments;
+                                    }
+                                }
+                                EngineEvent::Failed(_) => {
+                                    ok = false;
+                                    fail_cancel.store(true, Ordering::Relaxed);
+                                }
+                            }
+                        }
+                        ok
+                    });
+
+                    let s_settings = settings.clone();
+                    let s_global = global_limiter.clone();
+                    let s_task_lim = task_limiter.clone();
+                    let s_cancel = sub_cancel.clone();
+                    let run_handle = tokio::spawn(async move {
+                        run_download_prevalidated(
+                            sub_task,
+                            s_settings,
+                            s_global,
+                            s_task_lim,
+                            s_cancel,
+                            sub_tx,
+                        )
+                        .await;
+                    });
+                    stream_handles.push((run_handle, fwd));
+                }
+
+                let mut all_ok = true;
+                for (run_h, fwd_h) in stream_handles {
+                    let _ = run_h.await;
+                    if !fwd_h.await.unwrap_or(false) {
+                        all_ok = false;
+                    }
+                }
+                stop_watch.store(true, Ordering::Relaxed);
+                let _ = watch_task.await;
+
+                if cancel_flag.load(Ordering::Relaxed) {
+                    let g = dual.lock().await;
+                    let paused_snap = g.build_snapshot(task.id, target_name, true);
+                    let _ = event_tx.send(EngineEvent::Paused(paused_snap));
+                    return false;
+                }
+                if !all_ok {
+                    for f in &temp_files {
+                        let _ = fs::remove_file(f);
+                        let mut p = f.as_os_str().to_os_string();
+                        p.push(".idmpart");
+                        let _ = fs::remove_file(PathBuf::from(p));
+                    }
+                    return false;
+                }
+                offset_bytes = video_size.saturating_add(audio_size);
+                // Proceed directly to ffmpeg mux below!
+            }
+        }
+    }
+
+    if temp_files.is_empty() {
     for (idx, stream) in resolved.streams.iter().enumerate() {
         let tmp_name = if resolved.streams.len() == 1 && !matches!(format, MediaFormat::AudioMp3) {
             target_name.to_string()
@@ -954,20 +1390,13 @@ async fn download_direct_streams_segmented(
 
         // Check if we have valid saved segment state + .idmpart file on disk to resume mid-stream!
         let sub_part_path = task.save_dir.join(format!("{tmp_name}.idmpart"));
-        let resume_segments = if sub_part_path.exists() && !task.segments.is_empty() {
-            let max_end = task.segments.iter().filter_map(|s| s.end).max();
-            let matches_stream = match (stream.filesize, max_end) {
-                (Some(fsz), Some(me)) => me + 1 == fsz,
-                _ => false,
-            };
-            if matches_stream {
-                task.segments.clone()
-            } else {
-                Vec::new()
-            }
-        } else {
-            Vec::new()
-        };
+        let resume_segments = extract_stream_resume_segments(
+            &task.segments,
+            idx,
+            stream.filesize,
+            offset_bytes,
+            sub_part_path.exists(),
+        );
         let resume_downloaded: u64 = resume_segments.iter().map(|s| s.downloaded).sum();
 
         let is_yt = is_youtube_url(&task.url);
@@ -988,6 +1417,8 @@ async fn download_direct_streams_segmented(
             max_connections: task.max_connections.max(1),
             segments: resume_segments,
             mime_type: None,
+            etag: None,
+            last_modified: None,
             referer: stream.referer.clone(),
             cookies: if is_yt { None } else { task.cookies.clone() },
             user_agent: stream.user_agent.clone(),
@@ -1021,6 +1452,7 @@ async fn download_direct_streams_segmented(
                     let mut sub_downloaded = 0u64;
                     while let Some(ev) = sub_rx.recv().await {
                         match ev {
+                            EngineEvent::Metadata { .. } => {}
                             EngineEvent::Progress(mut snap) => {
                                 // Don't flash 403 segment errors while falling back cleanly
                                 let has_403 = snap.segments.iter().any(|s| {
@@ -1097,6 +1529,7 @@ async fn download_direct_streams_segmented(
             return false;
         }
         offset_bytes = offset_bytes.saturating_add(sub_dl);
+    }
     }
 
     // Mux or convert if needed

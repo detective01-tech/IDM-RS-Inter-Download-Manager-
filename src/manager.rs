@@ -122,9 +122,9 @@ impl DownloadManager {
         start_now: bool,
     ) -> Uuid {
         let now = Local::now();
-        let (total_size, resumable, mime_type) = match probe {
-            Some(p) => (p.total_size, p.resumable, p.mime_type),
-            None => (None, true, None),
+        let (total_size, resumable, mime_type, etag, last_modified) = match probe {
+            Some(p) => (p.total_size, p.resumable, p.mime_type, p.etag, p.last_modified),
+            None => (None, true, None, None, None),
         };
 
         let id = Uuid::new_v4();
@@ -149,6 +149,8 @@ impl DownloadManager {
             max_connections: self.settings.default_max_connections.max(1),
             segments: Vec::new(),
             mime_type,
+            etag,
+            last_modified,
             referer,
             cookies,
             user_agent,
@@ -325,6 +327,21 @@ impl DownloadManager {
         let mut newly_completed = Vec::new();
         while let Ok(ev) = self.event_rx.try_recv() {
             match ev {
+                EngineEvent::Metadata {
+                    id,
+                    etag,
+                    last_modified,
+                } => {
+                    if let Some(task) = self.tasks.iter_mut().find(|t| t.id == id) {
+                        if etag.is_some() {
+                            task.etag = etag;
+                        }
+                        if last_modified.is_some() {
+                            task.last_modified = last_modified;
+                        }
+                        self.dirty = true;
+                    }
+                }
                 EngineEvent::Progress(snap) => {
                     self.apply_snapshot(snap);
                 }

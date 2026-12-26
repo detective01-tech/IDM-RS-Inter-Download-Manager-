@@ -199,6 +199,8 @@ impl FileInfoDialog {
             total_size: Some(sz),
             resumable: true,
             mime_type: mime_hint,
+            etag: None,
+            last_modified: None,
             category: guess_cat,
         });
 

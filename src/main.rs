@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod browser_setup;
+mod checksum;
 mod classify;
 mod clipboard;
 mod engine;

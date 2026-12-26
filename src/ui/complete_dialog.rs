@@ -1,10 +1,19 @@
+use crate::checksum::sha256_file;
 use crate::classify::format_bytes;
 use crate::icons::{self, WindowBtn};
 use crate::model::Category;
 use crate::theme;
 use eframe::egui::{self, Color32, Margin, Pos2, Rect, Stroke, Vec2};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use uuid::Uuid;
+
+#[derive(Clone)]
+enum CompleteHashState {
+    Idle,
+    Computing(Arc<Mutex<Option<Result<String, String>>>>),
+    Ready(Result<String, String>),
+}
 
 #[derive(Clone)]
 pub struct CompletedInfo {
@@ -258,6 +267,44 @@ pub fn render_complete_dialog(
 
                         ui.add_space(10.0);
 
+                        let hash_key = egui::Id::new(("idmrs_comp_sha256", info.id));
+                        let mut hash_state = vctx
+                            .data(|d| d.get_temp::<CompleteHashState>(hash_key))
+                            .unwrap_or(CompleteHashState::Idle);
+                        let ready_res = if let CompleteHashState::Computing(slot) = &hash_state {
+                            slot.try_lock().ok().and_then(|mut g| g.take())
+                        } else {
+                            None
+                        };
+                        if let Some(res) = ready_res {
+                            hash_state = CompleteHashState::Ready(res);
+                            vctx.data_mut(|d| d.insert_temp(hash_key, hash_state.clone()));
+                        }
+                        if let CompleteHashState::Ready(ref res) = hash_state {
+                            ui.horizontal(|ui| match res {
+                                Ok(hex) => {
+                                    ui.label(
+                                        egui::RichText::new("SHA-256:")
+                                            .size(10.8)
+                                            .color(theme::TEXT_MUTED),
+                                    );
+                                    let mut readonly = hex.clone();
+                                    ui.add(
+                                        egui::TextEdit::singleline(&mut readonly)
+                                            .desired_width((ui.available_width() - 52.0).max(160.0))
+                                            .font(egui::FontId::monospace(10.0)),
+                                    );
+                                    if ui.small_button("Copy").clicked() {
+                                        vctx.copy_text(hex.clone());
+                                    }
+                                }
+                                Err(err) => {
+                                    ui.colored_label(theme::TEXT_RED, err);
+                                }
+                            });
+                            ui.add_space(4.0);
+                        }
+
                         ui.horizontal(|ui| {
                             ui.checkbox(dont_show_again, "Don't show this dialog again");
                             ui.with_layout(
@@ -296,6 +343,37 @@ pub fn render_complete_dialog(
                                     if resp.on_hover_text("Open containing folder").clicked() {
                                         action =
                                             Some(CompleteAction::OpenFolder(info.save_dir.clone()));
+                                    }
+
+                                    ui.add_space(4.0);
+                                    match &hash_state {
+                                        CompleteHashState::Idle => {
+                                            if ui
+                                                .small_button("SHA-256")
+                                                .on_hover_text("Compute SHA-256 file checksum")
+                                                .clicked()
+                                            {
+                                                let slot = Arc::new(Mutex::new(None));
+                                                let slot_bg = slot.clone();
+                                                let path_bg = full_path.clone();
+                                                std::thread::spawn(move || {
+                                                    let res = sha256_file(&path_bg);
+                                                    if let Ok(mut g) = slot_bg.lock() {
+                                                        *g = Some(res);
+                                                    }
+                                                });
+                                                vctx.data_mut(|d| {
+                                                    d.insert_temp(
+                                                        hash_key,
+                                                        CompleteHashState::Computing(slot),
+                                                    );
+                                                });
+                                            }
+                                        }
+                                        CompleteHashState::Computing(_) => {
+                                            ui.spinner();
+                                        }
+                                        CompleteHashState::Ready(_) => {}
                                     }
                                 },
                             );

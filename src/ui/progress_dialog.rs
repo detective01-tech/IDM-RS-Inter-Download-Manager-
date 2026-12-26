@@ -690,7 +690,20 @@ fn draw_segmented_connections_bar(ui: &mut egui::Ui, task: &DownloadTask) {
     let inner = rect.shrink(1.0);
     let cp = p.with_clip_rect(inner);
 
-    match task.total_size {
+    let seg_span = task
+        .segments
+        .iter()
+        .filter_map(|s| s.end)
+        .max()
+        .map(|e| e.saturating_add(1));
+    let bar_total = match (task.total_size, seg_span) {
+        (Some(t), Some(span)) if span > 0 && span != t => Some(span),
+        (Some(t), _) if t > 0 => Some(t),
+        (_, Some(span)) if span > 0 => Some(span),
+        _ => None,
+    };
+
+    match bar_total {
         Some(total) if total > 0 && !task.segments.is_empty() => {
             let total_f = total as f32;
             let width = inner.width();
