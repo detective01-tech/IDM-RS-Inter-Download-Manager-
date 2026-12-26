@@ -32,30 +32,30 @@
 }
 
 [data-theme="dark"] {
-  --bg: #0a111f;
-  --bg-alt: #0f192c;
-  --surface: #132037;
-  --surface-soft: #1a2a47;
-  --border: #243657;
-  --border-strong: #354d78;
-  --text: #eef4fc;
-  --text-soft: #b6c5dc;
-  --text-muted: #8498b5;
-  --primary: #52a5ff;
-  --primary-hover: #79bcff;
-  --primary-soft: rgba(82, 165, 255, 0.14);
+  --bg: #111214;
+  --bg-alt: #16181b;
+  --surface: #1c1e22;
+  --surface-soft: #24272c;
+  --border: #2c3037;
+  --border-strong: #3c414a;
+  --text: #f3f4f6;
+  --text-soft: #b8bec8;
+  --text-muted: #868d98;
+  --primary: #4ca3ff;
+  --primary-hover: #74b8ff;
+  --primary-soft: rgba(76, 163, 255, 0.12);
   --accent: #22c55e;
   --accent-hover: #38d672;
-  --accent-soft: rgba(34, 197, 94, 0.15);
-  --warn-bg: rgba(245, 158, 11, 0.13);
-  --warn-border: rgba(245, 158, 11, 0.45);
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.6);
-  --nav-bg: rgba(10, 17, 31, 0.9);
-  --code-bg: #070d18;
-  --code-text: #e2e8f0;
-  --grid-line: rgba(82, 165, 255, 0.055);
+  --accent-soft: rgba(34, 197, 94, 0.13);
+  --warn-bg: rgba(245, 158, 11, 0.11);
+  --warn-border: rgba(245, 158, 11, 0.38);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.65);
+  --nav-bg: rgba(17, 18, 20, 0.92);
+  --code-bg: #0c0d0f;
+  --code-text: #e5e7eb;
+  --grid-line: rgba(255, 255, 255, 0.032);
 }
 
 *,
@@ -138,6 +138,12 @@ pre code,
   color: #eef6ff;
   font-size: 0.84rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .announce-bar {
+  background: #181a1e;
+  color: #e5e7eb;
+  border-bottom-color: var(--border);
 }
 
 .announce-inner {
@@ -401,6 +407,15 @@ pre code,
     var(--bg);
   background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%, 100% 100%;
   overflow: hidden;
+}
+
+[data-theme="dark"] .hero {
+  background:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
+    radial-gradient(900px 420px at 50% -15%, rgba(255, 255, 255, 0.045), transparent 65%),
+    var(--bg);
+  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
 }
 
 .hero-grid {
@@ -984,7 +999,7 @@ pre code,
 }
 
 [data-theme="dark"] .sim-track-idm {
-  background: #0d1626;
+  background: #121417;
 }
 
 .sim-seg {
@@ -1501,6 +1516,12 @@ table.compare td.col-us {
   gap: 18px;
 }
 
+[data-theme="dark"] .support-banner {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  border-left: 3px solid var(--accent);
+}
+
 .support-banner h3 {
   margin: 0 0 6px;
   font-size: 1.3rem;
@@ -1638,7 +1659,7 @@ table.compare td.col-us {
   position: fixed;
   inset: 0;
   z-index: 500;
-  background: rgba(5, 10, 20, 0.92);
+  background: rgba(10, 11, 13, 0.92);
   display: none;
   flex-direction: column;
   align-items: center;
