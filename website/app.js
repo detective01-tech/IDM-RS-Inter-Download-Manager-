@@ -597,10 +597,68 @@ function initAdSenseAndDonations() {
   });
 }
 
+function initScrollReveal() {
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || !("IntersectionObserver" in window)) return;
+
+  const groups = [
+    ".section-head",
+    ".dl-grid > .dl-card",
+    ".sub-downloads",
+    ".engine-demo",
+    ".arch-grid > .arch-card",
+    ".feature-grid > .feature-card",
+    ".gallery-grid > .shot-card",
+    ".table-wrap",
+    ".changelog-grid > .changelog-card",
+    ".sec-grid > .sec-card",
+    ".specs-strip > .spec-item",
+    ".support-banner",
+    ".faq-list > details",
+  ];
+
+  const targets = [];
+  groups.forEach((selector) => {
+    const els = document.querySelectorAll(selector);
+    els.forEach((el, idx) => {
+      el.classList.add("reveal");
+      if (els.length > 1) {
+        el.style.setProperty("--reveal-delay", `${Math.min(idx * 55, 240)}ms`);
+      }
+      targets.push(el);
+    });
+  });
+
+  if (!targets.length) return;
+  document.documentElement.classList.add("js-anim");
+
+  const obs = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          obs.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.08, rootMargin: "0px 0px -36px 0px" }
+  );
+
+  targets.forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.96) {
+      el.classList.add("is-visible");
+    } else {
+      obs.observe(el);
+    }
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initMobileMenu();
   initScrollSpyAndTop();
+  initScrollReveal();
   initTabs();
   initCopyButtons();
   initEngineDemo();
