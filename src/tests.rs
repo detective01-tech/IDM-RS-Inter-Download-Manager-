@@ -826,3 +826,20 @@ fn media_proxy_cookies_and_error_helpers() {
         friendly_ytdlp_error("Sign in to confirm you're not a bot").contains("bot verification")
     );
 }
+
+#[test]
+fn extracts_real_filename_from_signed_cdn_redirects_and_detects_uuid() {
+    use crate::classify::{extract_filename_from_url, looks_like_opaque_filename};
+
+    assert!(looks_like_opaque_filename("9b592107-2b22-49de-ad6a-fb1148aadd19"));
+    assert!(looks_like_opaque_filename("download.bin"));
+    assert!(looks_like_opaque_filename("a1b2c3d4e5f60718293a4b5c"));
+    assert!(!looks_like_opaque_filename("idm-rs_0.9.0_amd64.deb"));
+    assert!(!looks_like_opaque_filename("movie.mp4"));
+
+    let gh_url = "https://release-assets.githubusercontent.com/github-production-release-asset/12345/9b592107-2b22-49de-ad6a-fb1148aadd19?response-content-disposition=attachment%3B+filename%3Didm-rs_0.9.0_amd64.deb&X-Amz-Algorithm=AWS4-HMAC-SHA256";
+    assert_eq!(extract_filename_from_url(gh_url), "idm-rs_0.9.0_amd64.deb");
+
+    let s3_url = "https://cdn.example.com/objects/9b592107-2b22-49de-ad6a-fb1148aadd19?filename=setup-installer.exe";
+    assert_eq!(extract_filename_from_url(s3_url), "setup-installer.exe");
+}

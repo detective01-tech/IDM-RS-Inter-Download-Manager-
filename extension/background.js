@@ -85,6 +85,32 @@ async function forwardDownload(opts) {
   return sendNative(payload);
 }
 
+function extractFilenameHint(urlStr) {
+  try {
+    const u = new URL(urlStr);
+    const rcd =
+      u.searchParams.get("response-content-disposition") ||
+      u.searchParams.get("content-disposition");
+    if (rcd) {
+      const mStar = rcd.match(/filename\*=(?:UTF-8'')?([^;]+)/i);
+      if (mStar && mStar[1]) {
+        const raw = mStar[1].replace(/^"|"$/g, "").trim();
+        try { return decodeURIComponent(raw); } catch { return raw; }
+      }
+      const m = rcd.match(/filename=([^;]+)/i);
+      if (m && m[1]) {
+        const raw = m[1].replace(/^["']|["']$/g, "").trim();
+        try { return decodeURIComponent(raw); } catch { return raw; }
+      }
+    }
+    const last = decodeURIComponent((u.pathname.split("/").pop() || "").trim());
+    if (last && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(last)) {
+      return last;
+    }
+  } catch {}
+  return null;
+}
+
 // Intercept browser downloads
 api.downloads.onCreated.addListener(async (item) => {
   const settings = await getSettings();
@@ -93,9 +119,16 @@ api.downloads.onCreated.addListener(async (item) => {
   const url = item.finalUrl || item.url;
   if (!url || isExcluded(url, settings.excludedHosts)) return;
 
+  const itemName = item.filename ? item.filename.split(/[\\/]/).pop() : null;
+  const bestName =
+    itemName ||
+    extractFilenameHint(item.finalUrl || "") ||
+    extractFilenameHint(item.url || "") ||
+    null;
+
   const res = await forwardDownload({
     url,
-    filename: item.filename ? item.filename.split(/[\\/]/).pop() : null,
+    filename: bestName,
     referrer: item.referrer || null,
     mimeType: item.mime || null,
     totalSize: item.fileSize > 0 ? item.fileSize : null,

@@ -1,4 +1,7 @@
-use crate::classify::{classify_filename, extract_filename_from_url, format_bytes, sanitize_filename};
+use crate::classify::{
+    classify_filename, extract_filename_from_url, format_bytes, looks_like_opaque_filename,
+    sanitize_filename,
+};
 use crate::engine::RequestHeaders;
 use crate::icons::{self, WindowBtn};
 use crate::ipc::BrowserDownloadRequest;
@@ -219,7 +222,14 @@ impl FileInfoDialog {
             self.probe_rx = None;
             match res {
                 Ok(info) => {
-                    if self.file_name.is_empty() || self.file_name == "download.bin" {
+                    // Always upgrade placeholder or opaque UUID/hash filenames (e.g. GitHub/S3 redirects)
+                    // once the server returns the real Content-Disposition filename.
+                    let current_opaque = looks_like_opaque_filename(&self.file_name);
+                    let probed_better = !info.file_name.is_empty()
+                        && !looks_like_opaque_filename(&info.file_name);
+                    if current_opaque || (self.file_name.is_empty() && !info.file_name.is_empty())
+                        || (!self.file_name.contains('.') && info.file_name.contains('.') && probed_better)
+                    {
                         self.file_name = info.file_name.clone();
                     }
                     self.category = info.category;

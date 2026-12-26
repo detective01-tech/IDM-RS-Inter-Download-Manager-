@@ -107,8 +107,56 @@ pub fn extract_filename_from_content_disposition(header_val: &str) -> Option<Str
     None
 }
 
+/// Returns true when a filename looks like a placeholder or an opaque UUID/hash token
+/// (e.g. GitHub/S3 redirect blob `9b592107-2b22-49de-ad6a-fb1148aadd19`) rather than a real filename.
+pub fn looks_like_opaque_filename(name: &str) -> bool {
+    let n = name.trim();
+    if n.is_empty() {
+        return true;
+    }
+    let lower = n.to_ascii_lowercase();
+    if matches!(lower.as_str(), "download.bin" | "download" | "watch" | "video" | "index.html") {
+        return true;
+    }
+    // Classic 8-4-4-4-12 UUID with no file extension
+    let is_uuid = n.len() == 36
+        && n.chars().enumerate().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => c == '-',
+            _ => c.is_ascii_hexdigit(),
+        });
+    if is_uuid {
+        return true;
+    }
+    // Extensionless long hex/token ID (e.g. SHA/MD5/random object key)
+    let has_ext = Path::new(n).extension().and_then(|e| e.to_str()).is_some();
+    if !has_ext && n.len() >= 20 && n.chars().all(|c| c.is_ascii_hexdigit() || c == '-' || c == '_') {
+        return true;
+    }
+    false
+}
+
 pub fn extract_filename_from_url(raw_url: &str) -> String {
     if let Ok(parsed) = Url::parse(raw_url) {
+        // 1. Prefer signed CDN query headers (GitHub Releases, S3, Azure, Cloudflare R2, Gofile)
+        for (k, v) in parsed.query_pairs() {
+            let key = k.to_ascii_lowercase();
+            if key == "response-content-disposition" || key == "content-disposition" {
+                if let Some(cd_name) = extract_filename_from_content_disposition(&v) {
+                    return cd_name;
+                }
+            }
+        }
+        for (k, v) in parsed.query_pairs() {
+            let key = k.to_ascii_lowercase();
+            if matches!(key.as_str(), "filename" | "file") {
+                let cleaned = sanitize_filename(&v);
+                if !cleaned.is_empty() && !looks_like_opaque_filename(&cleaned) {
+                    return cleaned;
+                }
+            }
+        }
+
+        // 2. Fall back to the final URL path segment
         if let Some(segments) = parsed.path_segments() {
             if let Some(last) = segments.rev().find(|s| !s.is_empty()) {
                 let decoded = percent_decode_str(last).decode_utf8_lossy().to_string();
