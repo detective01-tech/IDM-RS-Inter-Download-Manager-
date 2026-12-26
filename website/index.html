@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>IDM-RS — Free Open-Source Download Manager for Linux &amp; Windows (IDM Alternative)</title>
-  <meta name="description" content="Download IDM-RS: a fast, free, open-source Internet Download Manager (IDM) recreation for Linux & Windows written in Rust. Multi-connection acceleration, YouTube 4K/MP3 with bundled ffmpeg & yt-dlp, browser extension, queue scheduler, and zero telemetry." />
+  <meta name="theme-color" content="#145da0" />
+  <title>IDM-RS — Official Website | Free Open-Source Download Manager for Linux &amp; Windows</title>
+  <meta name="description" content="Official website of IDM-RS: a fast, free, open-source Internet Download Manager (IDM) recreation for Linux & Windows written in pure Rust. Up to 32 parallel HTTP/1.1 sockets, ETA work-stealing, parallel YouTube 4K/MP3 with bundled ffmpeg & yt-dlp, SHA-256 verification, browser extension, and zero telemetry." />
   <meta name="keywords" content="IDM for Linux, free IDM alternative, open source download manager, Rust download manager, multi-connection downloader, Windows download manager, Ubuntu download manager, Arch Linux download manager, Zorin OS download manager, yt-dlp GUI, ffmpeg video downloader, IDM-RS" />
   <meta name="author" content="detective01-tech" />
   <meta name="robots" content="index, follow" />
@@ -13,15 +14,16 @@
 
   <!-- Open Graph / Social -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="IDM-RS — Free Open-Source IDM Alternative for Linux &amp; Windows" />
-  <meta property="og:description" content="Classic Internet Download Manager experience rebuilt in pure Rust. Multi-connection speed, bundled ffmpeg & yt-dlp, smart browser extension, Queue Scheduler, and MIT open source." />
+  <meta property="og:site_name" content="IDM-RS Official" />
+  <meta property="og:title" content="IDM-RS — Free Open-Source Download Manager for Linux &amp; Windows" />
+  <meta property="og:description" content="Classic Internet Download Manager workflow rebuilt in pure Rust. Up to 32 parallel HTTP/1.1 connections, ETA work-stealing, parallel Video+Audio 4K/MP3 with bundled ffmpeg & yt-dlp, SHA-256 verification, and MIT open source." />
   <meta property="og:url" content="https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/" />
   <meta property="og:image" content="https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/images/home.png" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="IDM-RS — Free Open-Source Download Manager for Linux &amp; Windows" />
-  <meta name="twitter:description" content="Fast, pure-Rust IDM recreation with segmented acceleration, 4K/MP3 streaming capture, browser extension, and all-in-one installers." />
+  <meta name="twitter:title" content="IDM-RS — Official Open-Source Download Manager for Linux &amp; Windows" />
+  <meta name="twitter:description" content="Pure-Rust multi-connection IDM recreation with 256 KiB RAM write buffering, parallel Video+Audio 4K/MP3, ETag & SHA-256 verification, and all-in-one installers." />
   <meta name="twitter:image" content="https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/images/home.png" />
 
   <!-- Structured Data for Google Search Rich Snippets -->
@@ -34,7 +36,7 @@
     "applicationCategory": "UtilitiesApplication",
     "softwareVersion": "0.9.3",
     "license": "https://opensource.org/licenses/MIT",
-    "description": "Free, open-source, pure-Rust recreation of classic Windows Internet Download Manager (IDM) for Linux and Windows with multi-connection segmented downloads, bundled ffmpeg and yt-dlp, browser integration, queue scheduler, and site grabber.",
+    "description": "Free, open-source, pure-Rust recreation of classic Windows Internet Download Manager (IDM) for Linux and Windows with multi-connection HTTP/1.1 segmented acceleration, dynamic work-stealing, parallel YouTube 4K/MP3 streams with bundled ffmpeg and yt-dlp, ETag/SHA-256 integrity checks, browser integration, queue scheduler, and site grabber.",
     "url": "https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/",
     "downloadUrl": "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/latest",
     "screenshot": "https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/images/home.png",
@@ -61,7 +63,15 @@
         "name": "Is IDM-RS completely free and safe to use?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. IDM-RS is 100% free and MIT open source. Every release is compiled publicly on GitHub Actions with SHA-256 checksums, zero telemetry, zero bundled adware, and modern rustls TLS encryption."
+          "text": "Yes. IDM-RS is 100% free and MIT open source. Every release is compiled publicly on GitHub Actions with SHA-256 checksums, built-in SHA-256 file verification, zero telemetry, zero bundled adware, and modern rustls TLS encryption."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does IDM-RS accelerate downloads like classic IDM?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "IDM-RS opens up to 32 dedicated HTTP/1.1 TCP connections with TCP_NODELAY, splits files into byte ranges, dynamically re-splits the slowest active segment via ETA work-stealing, buffers 256 KiB per worker in RAM before positional writes, and downloads YouTube video and audio streams in parallel."
         }
       },
       {
@@ -89,28 +99,51 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
+  <!-- Official Release Announcement Bar -->
+  <div class="announce-bar" role="region" aria-label="Latest release announcement">
+    <div class="container announce-inner">
+      <span class="announce-pill">NEW</span>
+      <span class="announce-text">
+        <strong>IDM-RS <span data-version>v0.9.3</span></strong> — Parallel Video+Audio streams, 256 KiB RAM write buffering, ETag &amp; SHA-256 integrity verification, and 44% smaller Rust binary.
+      </span>
+      <a class="announce-link" href="#changelog">Release Notes →</a>
+    </div>
+  </div>
+
+  <!-- Official Sticky Navigation -->
   <header class="navbar">
     <div class="container nav-inner">
       <a class="brand" href="./">
         <img src="images/idm-rs.png" alt="IDM-RS Logo" width="34" height="34" />
-        <span>IDM-RS</span>
+        <span class="brand-text">
+          <span>IDM-RS</span>
+          <span class="brand-ver" data-version>v0.9.3</span>
+        </span>
       </a>
 
-      <ul class="nav-links" id="nav-links">
-        <li><a href="#downloads">Downloads</a></li>
-        <li><a href="#features">Features</a></li>
-        <li><a href="#screenshots">Screenshots</a></li>
-        <li><a href="#why-idmrs">Why IDM-RS</a></li>
-        <li><a href="#setup">Setup Guide</a></li>
-        <li><a href="#security">Security</a></li>
-        <li><a href="#faq">FAQ</a></li>
-      </ul>
+      <nav aria-label="Main navigation">
+        <ul class="nav-links" id="nav-links">
+          <li><a href="#downloads">Downloads</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#screenshots">Screenshots</a></li>
+          <li><a href="#setup">Setup</a></li>
+          <li><a href="#changelog">Changelog</a></li>
+          <li><a href="#security">Security</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </nav>
 
       <div class="nav-actions">
-        <button class="icon-btn" data-theme-toggle aria-label="Toggle dark mode" title="Toggle Light / Dark theme">☾</button>
-        <a class="icon-btn" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-" target="_blank" rel="noopener" aria-label="GitHub Repository" title="View on GitHub">GH</a>
+        <button class="icon-btn" data-theme-toggle aria-label="Toggle dark mode" title="Toggle Light / Dark theme"></button>
+        <a class="gh-pill" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-" target="_blank" rel="noopener" aria-label="View IDM-RS on GitHub" title="View source on GitHub">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span id="nav-stars">GitHub</span>
+        </a>
         <a class="btn btn-primary btn-sm" href="#downloads">Download</a>
-        <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="Toggle menu">☰</button>
+        <button class="icon-btn menu-toggle" id="menu-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
       </div>
     </div>
   </header>
@@ -120,98 +153,175 @@
     <section class="hero">
       <div class="container">
         <div class="hero-grid">
-          <div>
+          <div class="hero-copy">
             <div class="hero-badge">
               <span class="dot" aria-hidden="true"></span>
-              <span>Latest Release <strong data-version>v0.9.3</strong> • All-in-One Installers</span>
+              <span>Official Stable <strong data-version>v0.9.3</strong> • All-in-One Linux &amp; Windows</span>
             </div>
-            <h1>The Classic IDM Experience — Free &amp; Open Source for Linux &amp; Windows</h1>
+            <h1>The Classic IDM Experience — <span class="gradient-text">Rebuilt in Pure Rust</span></h1>
             <p class="lead">
-              Built in pure <strong>Rust</strong> for maximum speed, safety, and familiarity. Enjoy multi-connection segmented downloads, YouTube &amp; streaming <strong>4K/MP3</strong> with bundled <strong>ffmpeg + yt-dlp</strong>, smart browser capture, Queue Scheduler, and Site Grabber — with <strong>zero telemetry</strong> and <strong>zero cracks needed</strong>.
+              Accelerate downloads with up to <strong>32 dedicated HTTP/1.1 connections</strong>, dynamic ETA work-stealing, <strong>256 KiB RAM write buffering</strong>, and <strong>parallel 4K/MP3 streaming</strong> with bundled <code>ffmpeg</code> &amp; <code>yt-dlp</code> — 100% free, auditable, and zero telemetry.
             </p>
             <div class="hero-cta">
-              <a class="btn btn-primary btn-lg" id="hero-primary-dl" href="#downloads">Download IDM-RS v0.9.3</a>
+              <a class="btn btn-primary btn-lg" id="hero-primary-dl" href="#downloads">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="hero-primary-label">Download IDM-RS v0.9.3</span>
+              </a>
               <a class="btn btn-outline btn-lg" href="#downloads">All Platforms</a>
-              <a class="btn btn-outline btn-lg" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-" target="_blank" rel="noopener">Source on GitHub</a>
+              <a class="btn btn-ghost btn-lg" href="#how-it-works">See How It Works</a>
             </div>
             <p class="hero-meta" id="hero-primary-meta">Free &amp; Open Source (MIT) • Windows 10/11 &amp; All Linux Distros • ffmpeg + yt-dlp bundled</p>
+
+            <div class="trust-row" aria-label="Trust and verification highlights">
+              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> MIT Open Source</span>
+              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Public GitHub Actions CI</span>
+              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Built-in SHA-256 Verifier</span>
+              <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Zero Telemetry</span>
+            </div>
           </div>
 
-          <figure class="hero-shot" data-lightbox data-src="images/home.png" data-caption="IDM-RS Main Window — Classic IDM 6.37 toolbar, category tree, grid lines, multi-select, and integrated Ctrl+F search">
-            <img src="images/home.png" alt="IDM-RS main downloads window showing classic Internet Download Manager interface on Linux" width="1100" height="620" />
-          </figure>
+          <div class="hero-visual">
+            <figure class="hero-shot" data-lightbox data-src="images/home.png" data-caption="IDM-RS Main Window — Classic IDM 6.37 toolbar, category tree, grid lines, multi-select, and integrated Ctrl+F search">
+              <div class="hero-shot-badge">Click to expand</div>
+              <img src="images/home.png" alt="IDM-RS main downloads window showing classic Internet Download Manager interface on Linux" width="1100" height="620" />
+            </figure>
+            <div class="hero-floating-pill" aria-hidden="true">
+              <span class="pulse-dot"></span>
+              <span>Up to 32 HTTP/1.1 Segments • Work-Stealing • SHA-256 Verified</span>
+            </div>
+          </div>
         </div>
 
+        <!-- Live Project Metrics -->
         <div class="stats-strip" aria-label="Project highlights">
           <div class="stat-card">
             <strong data-version>v0.9.3</strong>
-            <span>Stable Release</span>
+            <span id="stat-release-date">Latest Stable</span>
           </div>
           <div class="stat-card">
-            <strong id="stat-downloads">Open</strong>
+            <strong id="stat-downloads">—</strong>
             <span>Release Downloads</span>
           </div>
           <div class="stat-card">
-            <strong>MIT</strong>
-            <span>Open-Source License</span>
+            <strong id="stat-stars">MIT</strong>
+            <span>GitHub Stars</span>
           </div>
           <div class="stat-card">
-            <strong>All-in-One</strong>
-            <span>ffmpeg + yt-dlp Included</span>
+            <strong>~15 MB</strong>
+            <span>Stripped Rust Core</span>
           </div>
           <div class="stat-card">
             <strong>0</strong>
             <span>Trackers or Telemetry</span>
           </div>
         </div>
+
+        <!-- Supported Platforms & Browsers Trust Bar -->
+        <div class="compat-strip" aria-label="Supported operating systems and browsers">
+          <span class="compat-label">Supported Platforms &amp; Browsers</span>
+          <div class="compat-badges">
+            <span class="compat-chip">Windows 10 / 11</span>
+            <span class="compat-chip">Ubuntu / Debian / Zorin</span>
+            <span class="compat-chip">Arch / Manjaro</span>
+            <span class="compat-chip">Fedora / openSUSE</span>
+            <span class="compat-sep" aria-hidden="true">•</span>
+            <span class="compat-chip">Google Chrome</span>
+            <span class="compat-chip">Brave</span>
+            <span class="compat-chip">Microsoft Edge</span>
+            <span class="compat-chip">Firefox</span>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- Downloads -->
+    <!-- All-in-One Official Downloads -->
     <section class="section section-alt" id="downloads">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">All-in-One Downloads</span>
-          <h2>One Installer — Everything Ready Out of the Box</h2>
-          <p>Download links update automatically from GitHub Releases. Every release package includes <strong>ffmpeg</strong> and <strong>yt-dlp</strong> pre-bundled so high-resolution video merging and MP3 conversion work immediately.</p>
+          <span class="eyebrow">Official Download Center</span>
+          <h2>One Installer — Install and Enjoy</h2>
+          <p>All download links, file sizes, and checksums sync live from GitHub Releases. Every release installer bundles <strong>ffmpeg</strong> and <strong>yt-dlp</strong> so 4K video merging and MP3 320k work immediately with zero extra setup.</p>
         </div>
 
         <div class="dl-grid">
           <article class="dl-card featured">
             <div class="dl-card-head">
-              <h3>Windows 10 / 11</h3>
+              <div class="dl-os">
+                <span class="os-icon os-win" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2 3.8 10.9 2.6v8.6H2V3.8Zm10.1-1.3L22 1v10.2h-9.9V2.5ZM2 12.3h8.9v8.8L2 19.8v-7.5Zm10.1 0H22V23l-9.9-1.4v-9.3Z"/></svg>
+                </span>
+                <h3>Windows 10 / 11</h3>
+              </div>
               <span class="pill pill-green">Recommended</span>
             </div>
-            <p>One-click <strong>Inno Setup installer</strong> (x64). No admin prompt needed — adds Desktop &amp; Start Menu shortcuts, Firefox manifest, bundled <code>ffmpeg.exe</code> &amp; <code>yt-dlp.exe</code>, and uninstaller.</p>
-            <div class="dl-size" id="dl-win-setup-size">IDM-RS-0.9.3-Setup-x64.exe (74.0 MB)</div>
+            <p>One-click <strong>Inno Setup installer</strong> (x64). No admin password needed — adds Desktop &amp; Start Menu shortcuts, Firefox manifest, bundled <code>ffmpeg.exe</code> &amp; <code>yt-dlp.exe</code>, and clean uninstaller.</p>
+            <div class="dl-meta-tags">
+              <span>x64 Native</span>
+              <span>All-in-One</span>
+              <span>No Admin</span>
+            </div>
+            <div class="dl-size" id="dl-win-setup-size">IDM-RS-0.9.3-Setup-x64.exe</div>
             <div class="dl-links">
-              <a class="btn btn-primary" id="dl-win-setup" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/IDM-RS-0.9.3-Setup-x64.exe">Download Setup (.exe)</a>
+              <a class="btn btn-primary" id="dl-win-setup" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/IDM-RS-0.9.3-Setup-x64.exe">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download Setup (.exe)
+              </a>
               <a class="btn btn-outline btn-sm" id="dl-win-zip" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/idm-rs-0.9.3-windows-x64.zip">Portable ZIP (no install)</a>
             </div>
           </article>
 
           <article class="dl-card featured">
             <div class="dl-card-head">
-              <h3>Debian / Ubuntu / Zorin</h3>
+              <div class="dl-os">
+                <span class="os-icon os-deb" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7a5 5 0 1 1-4.3 7.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
+                </span>
+                <h3>Debian / Ubuntu / Zorin</h3>
+              </div>
               <span class="pill pill-green">Recommended</span>
             </div>
-            <p>Official <strong>.deb</strong> package (built on Ubuntu 22.04 / glibc 2.35). Works on Debian 12+, Ubuntu 22.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, and Kali Linux.</p>
-            <div class="dl-size" id="dl-linux-deb-size">idm-rs_0.9.3_amd64.deb (63.8 MB)</div>
+            <p>Official <strong>.deb</strong> package (XZ-compressed, glibc 2.35+). Supports Debian 12+, Ubuntu 22.04–26.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, and Kali Linux.</p>
+            <div class="dl-meta-tags">
+              <span>Wayland &amp; X11</span>
+              <span>All-in-One</span>
+              <span>amd64</span>
+            </div>
+            <div class="dl-size" id="dl-linux-deb-size">idm-rs_0.9.3_amd64.deb</div>
+            <div class="dl-cmd-mini">
+              <code id="mini-apt-cmd">sudo apt install ./idm-rs_0.9.3_amd64.deb</code>
+              <button class="mini-copy" data-copy-text="mini-apt-cmd" aria-label="Copy apt install command">Copy</button>
+            </div>
             <div class="dl-links">
-              <a class="btn btn-primary" id="dl-linux-deb" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/idm-rs_0.9.3_amd64.deb">Download .deb Package</a>
-              <a class="btn btn-outline btn-sm" href="#setup">View apt install command</a>
+              <a class="btn btn-primary" id="dl-linux-deb" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/idm-rs_0.9.3_amd64.deb">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download .deb Package
+              </a>
+              <a class="btn btn-outline btn-sm" href="#setup">Full Linux &amp; Extension Guide</a>
             </div>
           </article>
 
           <article class="dl-card">
             <div class="dl-card-head">
-              <h3>Arch / Fedora / All Linux</h3>
+              <div class="dl-os">
+                <span class="os-icon os-uni" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                </span>
+                <h3>Arch / Fedora / All Linux</h3>
+              </div>
               <span class="pill">Universal</span>
             </div>
-            <p>Self-contained <strong>.tar.gz</strong> bundle with <code>./install.sh</code> (no Rust required) plus a ready-to-use Arch Linux <strong>PKGBUILD</strong> for Manjaro, EndeavourOS, and CachyOS.</p>
-            <div class="dl-size" id="dl-linux-tar-size">idm-rs-0.9.3-linux-x86_64.tar.gz (79.8 MB)</div>
+            <p>Self-contained <strong>.tar.gz</strong> bundle with one-step <code>./install.sh</code> (no root or Rust needed), plus a ready-to-build Arch Linux <strong>PKGBUILD</strong> for Manjaro, EndeavourOS, and CachyOS.</p>
+            <div class="dl-meta-tags">
+              <span>x86_64</span>
+              <span>All-in-One</span>
+              <span>PKGBUILD</span>
+            </div>
+            <div class="dl-size" id="dl-linux-tar-size">idm-rs-0.9.3-linux-x86_64.tar.gz</div>
             <div class="dl-links">
-              <a class="btn btn-blue" id="dl-linux-tar" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/idm-rs-0.9.3-linux-x86_64.tar.gz">Download Universal .tar.gz</a>
+              <a class="btn btn-blue" id="dl-linux-tar" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/idm-rs-0.9.3-linux-x86_64.tar.gz">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download Universal .tar.gz
+              </a>
               <a class="btn btn-outline btn-sm" id="dl-pkgbuild" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/PKGBUILD">Download Arch PKGBUILD</a>
             </div>
           </article>
@@ -219,8 +329,8 @@
 
         <div class="sub-downloads">
           <div>
-            <strong>Debug Builds &amp; SHA-256 Checksums</strong>
-            <div style="font-size: 0.86rem; color: var(--text-muted);">Verify integrity before installing, or grab debug builds for crash backtraces.</div>
+            <strong>Debug Builds &amp; Cryptographic SHA-256 Checksums</strong>
+            <div class="sub-dl-note">Verify download authenticity with <code>sha256sum -c SHA256SUMS.txt</code> (or inside IDM-RS Properties / Complete Dialog).</div>
           </div>
           <div class="sub-downloads-links">
             <a class="btn btn-outline btn-sm" id="dl-win-debug" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/download/v0.9.3/idm-rs-0.9.3-windows-x64-debug.zip">Windows Debug (.zip)</a>
@@ -230,89 +340,192 @@
           </div>
         </div>
 
-        <!-- Optional policy-compliant responsive AdSense slot (inactive until configured) -->
+        <!-- Policy-compliant responsive AdSense slot (hidden cleanly until configured) -->
         <div class="ad-slot" data-ad-slot="afterDownloads" aria-label="Advertisement">
           <span class="ad-label">Advertisement</span>
         </div>
       </div>
     </section>
 
+    <!-- How IDM-RS Works (Interactive Engine Architecture Demo) -->
+    <section class="section" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Rust Multi-Connection Architecture</span>
+          <h2>How IDM-RS Accelerates Downloads Like Classic IDM</h2>
+          <p>Standard browsers pull files through a single throttled stream. IDM-RS uses pure-Rust asynchronous networking to saturate your available bandwidth safely and verify every byte before finalizing.</p>
+        </div>
+
+        <div class="engine-demo" aria-label="Interactive multi-segment acceleration visualization">
+          <div class="engine-demo-head">
+            <div>
+              <strong>Live Segmentation &amp; Work-Stealing Visualizer</strong>
+              <span class="engine-demo-sub" id="sim-status">Comparing 1 browser stream vs 8 parallel HTTP/1.1 sockets with dynamic ETA re-splitting</span>
+            </div>
+            <div class="engine-demo-controls">
+              <button class="sim-mode-btn active" data-sim-mode="file">Standard File (8 Segments)</button>
+              <button class="sim-mode-btn" data-sim-mode="media">YouTube 4K (Parallel Video + Audio)</button>
+              <button class="btn btn-outline btn-sm" id="sim-replay">Replay</button>
+            </div>
+          </div>
+
+          <div class="sim-row">
+            <div class="sim-row-label">
+              <span>Standard Browser <small>(1 single stream)</small></span>
+              <span class="sim-metric" id="sim-browser-pct">0%</span>
+            </div>
+            <div class="sim-track">
+              <div class="sim-fill sim-fill-browser" id="sim-browser-bar"></div>
+            </div>
+          </div>
+
+          <div class="sim-row">
+            <div class="sim-row-label">
+              <span><strong>IDM-RS Rust Engine</strong> <small id="sim-idm-desc">(8 HTTP/1.1 sockets + ETA work-stealing)</small></span>
+              <span class="sim-metric sim-metric-fast" id="sim-idm-pct">0%</span>
+            </div>
+            <div class="sim-track sim-track-idm" id="sim-idm-bar"></div>
+          </div>
+
+          <div class="sim-legend">
+            <span><i class="swatch swatch-blue"></i> Active / Completed Segment</span>
+            <span><i class="swatch swatch-audio"></i> Parallel Audio Stream (Media Mode)</span>
+            <span><i class="swatch swatch-red"></i> Dynamic Segment Split Boundary</span>
+            <span class="sim-verify-badge" id="sim-verify-badge">Verifying exact byte cover + SHA-256...</span>
+          </div>
+        </div>
+
+        <div class="arch-grid">
+          <article class="arch-card">
+            <div class="arch-num">01</div>
+            <h3>Dedicated HTTP/1.1 Sockets</h3>
+            <p>Opens up to <strong>32 simultaneous TCP sockets</strong> (<code>http1_only</code> + <code>TCP_NODELAY</code> + 32-slot keepalive pool) instead of multiplexing over one HTTP/2 pipe — bypassing per-connection server caps.</p>
+          </article>
+          <article class="arch-card">
+            <div class="arch-num">02</div>
+            <h3>ETA-Based Dynamic Re-splitting</h3>
+            <p>When a fast thread finishes early, IDM-RS automatically splits the remaining bytes of the <strong>slowest ETA connection</strong> in half and hands the tail to the idle worker so no slot sits idle.</p>
+          </article>
+          <article class="arch-card">
+            <div class="arch-num">03</div>
+            <h3>256 KiB Buffering &amp; Parallel Streams</h3>
+            <p>Buffers 256 KiB per thread in RAM before single positional disk writes (<code>write_all_at</code> / <code>seek_write</code>) and downloads YouTube <strong>Video + Audio simultaneously</strong> into one full-width map.</p>
+          </article>
+          <article class="arch-card">
+            <div class="arch-num">04</div>
+            <h3>Zero-Corruption Integrity Checks</h3>
+            <p>Guards resumes with <strong>ETag / If-Range</strong>, verifies contiguous <code>0..total_size</code> byte coverage and exact disk length before atomic rename, and includes a built-in <strong>SHA-256</strong> verifier.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- Features -->
-    <section class="section" id="features">
+    <section class="section section-alt" id="features">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Built for Power Users</span>
-          <h2>Everything You Expect From Classic IDM — Rebuilt in Rust</h2>
-          <p>Fast native desktop performance with no Electron bloat, no background trackers, and authentic classic IDM workflow.</p>
+          <h2>Everything You Expect From Classic IDM — Engineered in Rust</h2>
+          <p>Lightweight native desktop performance with zero Electron overhead, zero background trackers, and authentic classic IDM workflow.</p>
         </div>
 
         <div class="feature-grid">
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">⚡</div>
-            <h3>Multi-Connection Segmentation</h3>
-            <p>Splits files across parallel HTTP/HTTPS byte-range connections with dynamic work-stealing, automatic <code>HTTP 429/503</code> backoff, stall recovery, and lock-free positional disk writes.</p>
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3>Multi-Connection Acceleration</h3>
+            <p>Splits files across up to 32 HTTP/1.1 byte-range sockets with ETA work-stealing, 256 KiB RAM write buffering, automatic <code>HTTP 429/503</code> backoff, and stall recovery.</p>
           </article>
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">🎬</div>
-            <h3>YouTube &amp; Streaming 4K / MP3</h3>
-            <p>Floating quality button on YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Twitch, SoundCloud, and HTML5 players — pick <code>2160p 4K</code> down to <code>360p MP4</code>, <code>MP3 320k</code>, or <code>M4A</code>.</p>
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor"/></svg>
+            </div>
+            <h3>Parallel YouTube &amp; 4K / MP3</h3>
+            <p>Floating quality picker on YouTube, Facebook, Instagram, TikTok, X, Reddit, Vimeo, Twitch, SoundCloud, and HTML5 players — downloads Video &amp; Audio in parallel and merges automatically.</p>
           </article>
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">🧩</div>
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            </div>
             <h3>Chrome, Brave, Edge &amp; Firefox</h3>
-            <p>Native Messaging extension captures downloads with cookies, <code>Referer</code>, and <code>User-Agent</code>, plus a guided first-run setup popup so no terminal command is required.</p>
+            <p>MV3 extension captures downloads and embedded media with cookies, <code>Referer</code>, and <code>User-Agent</code>, plus a guided first-run setup dialog requiring zero terminal commands.</p>
           </article>
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">⏸</div>
-            <h3>True Pause &amp; Resume Persistence</h3>
-            <p>Saves exact segment boundaries and progress atomically to disk. Pause big downloads or close your computer and continue right where you stopped.</p>
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+            </div>
+            <h3>True Pause, Resume &amp; ETag Guard</h3>
+            <p>Persists exact segment boundaries asynchronously in the background and validates <code>If-Range</code> / <code>ETag</code> headers on resume so interrupted downloads never corrupt.</p>
           </article>
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">🗓</div>
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
             <h3>Queue Scheduler &amp; Site Grabber</h3>
-            <p>Create multiple download queues with one-time or periodic schedules, weekday grids, retry counts, batch wildcard patterns, and Site Grabber link discovery.</p>
+            <p>Create multiple download queues with one-time or periodic schedules, weekday grids, retry rules, batch wildcard expansion, and Site Grabber link extraction.</p>
           </article>
           <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">🛡</div>
-            <h3>Speed Limiter &amp; Duplicate Detection</h3>
-            <p>Global and per-download token-bucket speed limiters, classic Windows IDM duplicate link detection popup, and multi-select bulk actions (<code>Shift+Click</code>, <code>Ctrl+A</code>).</p>
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            </div>
+            <h3>SHA-256 Verifier &amp; Speed Limiter</h3>
+            <p>Built-in SHA-256 hash calculator &amp; matcher in Properties and Download Complete, global/per-task token-bucket speed limiters, and classic duplicate link detection.</p>
           </article>
         </div>
       </div>
     </section>
 
     <!-- Screenshots -->
-    <section class="section section-alt" id="screenshots">
+    <section class="section" id="screenshots">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">Real App Screenshots</span>
+          <span class="eyebrow">Authentic Desktop Interface</span>
           <h2>See IDM-RS in Action</h2>
-          <p>Click any screenshot to inspect it full-size with keyboard navigation (<code>←</code> / <code>→</code> / <code>Esc</code>).</p>
+          <p>Click any screenshot to inspect full-size with keyboard navigation (<code>←</code> / <code>→</code> / <code>Esc</code>).</p>
         </div>
 
         <div class="gallery-grid">
           <figure class="shot-card" data-lightbox data-src="images/home.png" data-caption="IDM-RS Main Downloads Window — classic IDM 6.37 icons, category tree, grid lines, and Ctrl+F search">
-            <div class="shot-thumb"><img src="images/home.png" alt="IDM-RS main downloads window" loading="lazy" /></div>
+            <div class="shot-thumb">
+              <img src="images/home.png" alt="IDM-RS main downloads window" loading="lazy" />
+              <span class="shot-zoom">Inspect ↗</span>
+            </div>
             <figcaption><strong>Main Downloads Window</strong>Classic toolbar, categories tree, grid table &amp; quick search.</figcaption>
           </figure>
-          <figure class="shot-card" data-lightbox data-src="images/progress-expanded.png" data-caption="Multi-Segment Progress Window — 8 parallel connections with glossy green overall bar and live speeds">
-            <div class="shot-thumb"><img src="images/progress-expanded.png" alt="IDM-RS expanded multi-segment progress dialog" loading="lazy" /></div>
-            <figcaption><strong>Live Multi-Segment Progress</strong>8 parallel connections, per-thread speeds &amp; ETA.</figcaption>
+          <figure class="shot-card" data-lightbox data-src="images/progress-expanded.png" data-caption="Multi-Segment Progress Window — parallel connections with glossy green overall bar and live per-thread speeds">
+            <div class="shot-thumb">
+              <img src="images/progress-expanded.png" alt="IDM-RS expanded multi-segment progress dialog" loading="lazy" />
+              <span class="shot-zoom">Inspect ↗</span>
+            </div>
+            <figcaption><strong>Live Multi-Segment Progress</strong>Parallel connections, full-width segment map &amp; ETA.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/progress-compact.png" data-caption="Compact Progress View — clean clutter-free popup toggleable with Show details >>">
-            <div class="shot-thumb"><img src="images/progress-compact.png" alt="IDM-RS compact progress dialog" loading="lazy" /></div>
+            <div class="shot-thumb">
+              <img src="images/progress-compact.png" alt="IDM-RS compact progress dialog" loading="lazy" />
+              <span class="shot-zoom">Inspect ↗</span>
+            </div>
             <figcaption><strong>Compact Progress Mode</strong>Clean minimal bar without clutter or intrusive windows.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/browser-overlay.png" data-caption="Browser Floating Download Panel — choose 4K, 2K, 1080p, 720p, 480p, 360p MP4, MP3 320k, or M4A right on the video">
-            <div class="shot-thumb"><img src="images/browser-overlay.png" alt="Floating Download this video quality dropdown in browser" loading="lazy" /></div>
+            <div class="shot-thumb">
+              <img src="images/browser-overlay.png" alt="Floating Download this video quality dropdown in browser" loading="lazy" />
+              <span class="shot-zoom">Inspect ↗</span>
+            </div>
             <figcaption><strong>Browser Quality Selector</strong>Smart overlay positioned cleanly beside video controls.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/video-info-popup.png" data-caption="Download Video / Audio Info Popup — standalone popup with remembered category paths">
-            <div class="shot-thumb"><img src="images/video-info-popup.png" alt="IDM-RS Download Video/Audio Info popup" loading="lazy" /></div>
+            <div class="shot-thumb">
+              <img src="images/video-info-popup.png" alt="IDM-RS Download Video/Audio Info popup" loading="lazy" />
+              <span class="shot-zoom">Inspect ↗</span>
+            </div>
             <figcaption><strong>Standalone Info Popup</strong>Appears without forcing the main home window open.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/scheduler.jpg" data-caption="Queue Scheduler — multiple queues, periodic sync, weekday grid, retries & completion actions">
-            <div class="shot-thumb"><img src="images/scheduler.jpg" alt="IDM-RS Queue Scheduler dialog" loading="lazy" /></div>
+            <div class="shot-thumb">
+              <img src="images/scheduler.jpg" alt="IDM-RS Queue Scheduler dialog" loading="lazy" />
+              <span class="shot-zoom">Inspect ↗</span>
+            </div>
             <figcaption><strong>Queue Scheduler</strong>Automate downloads with schedules, queues &amp; retry rules.</figcaption>
           </figure>
         </div>
@@ -320,19 +533,19 @@
     </section>
 
     <!-- Why IDM-RS -->
-    <section class="section" id="why-idmrs">
+    <section class="section section-alt" id="why-idmrs">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">Why Choose IDM-RS?</span>
-          <h2>Why Users Search for an Open-Source IDM Alternative</h2>
-          <p>Traditional IDM is Windows-only and closed-source — pushing many users toward risky cracks or slow browser downloads. IDM-RS delivers the familiar workflow natively, safely, and transparently on both Linux and Windows.</p>
+          <span class="eyebrow">Side-by-Side Comparison</span>
+          <h2>Why Power Users Choose IDM-RS</h2>
+          <p>Traditional IDM is Windows-only and closed-source, pushing many users toward unsafe cracks or slow single-stream browser downloads. IDM-RS gives you authentic desktop speed transparently on both Linux and Windows.</p>
         </div>
 
         <div class="table-wrap">
           <table class="compare">
             <thead>
               <tr>
-                <th>Feature</th>
+                <th>Capability</th>
                 <th class="col-us">IDM-RS (Open Source)</th>
                 <th>Browser Default</th>
                 <th>Closed-Source Shareware</th>
@@ -346,57 +559,57 @@
                 <td class="cross">Paid trial / license</td>
               </tr>
               <tr>
-                <td>Native Linux Support (Debian, Arch, Zorin, Fedora)</td>
-                <td class="col-us"><span class="check">✓</span> Yes (glibc 2.35+)</td>
+                <td>Native Linux Support (Debian, Ubuntu, Zorin, Arch, Fedora)</td>
+                <td class="col-us"><span class="check">✓</span> Native Wayland &amp; X11</td>
                 <td>Yes</td>
                 <td class="cross">Windows only</td>
               </tr>
               <tr>
-                <td>Multi-Connection Acceleration &amp; Work-Stealing</td>
-                <td class="col-us"><span class="check">✓</span> Up to 32 segments</td>
+                <td>Dedicated HTTP/1.1 Sockets &amp; ETA Work-Stealing</td>
+                <td class="col-us"><span class="check">✓</span> Up to 32 segments + 256 KiB RAM buffer</td>
                 <td class="cross">Single stream</td>
                 <td>Yes</td>
               </tr>
               <tr>
-                <td>Auditable Source Code &amp; SHA-256 Checksums</td>
-                <td class="col-us"><span class="check">✓</span> Public on GitHub</td>
-                <td>Varies</td>
-                <td class="cross">No</td>
-              </tr>
-              <tr>
-                <td>Built-in YouTube 4K / MP3 (<code>ffmpeg</code> + <code>yt-dlp</code>)</td>
+                <td>Parallel YouTube 4K / MP3 (<code>ffmpeg</code> + <code>yt-dlp</code>)</td>
                 <td class="col-us"><span class="check">✓</span> Bundled All-in-One</td>
                 <td class="cross">No</td>
                 <td class="cross">Limited / manual</td>
               </tr>
               <tr>
+                <td>Built-in SHA-256 Verification &amp; ETag Resume Guard</td>
+                <td class="col-us"><span class="check">✓</span> Built-in verifier + byte-cover check</td>
+                <td class="cross">No</td>
+                <td class="cross">No built-in SHA-256 UI</td>
+              </tr>
+              <tr>
+                <td>Auditable Source Code &amp; Public CI Builds</td>
+                <td class="col-us"><span class="check">✓</span> GitHub Actions + SHA256SUMS</td>
+                <td>Varies</td>
+                <td class="cross">Closed binary</td>
+              </tr>
+              <tr>
                 <td>In-App Telemetry or Tracking</td>
                 <td class="col-us"><span class="check">✓</span> None (0 trackers)</td>
                 <td>Varies by browser</td>
-                <td class="cross">Closed / unverifiable</td>
-              </tr>
-              <tr>
-                <td>Classic IDM Toolbar, Scheduler &amp; Site Grabber</td>
-                <td class="col-us"><span class="check">✓</span> Included</td>
-                <td class="cross">No</td>
-                <td>Yes</td>
+                <td class="cross">Unverifiable</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p style="font-size:0.82rem; color: var(--text-muted); text-align:center; margin-top:12px;">
-          Note: IDM-RS is an independent open-source project inspired by classic download manager workflows and is not affiliated with or endorsed by Tonec Inc. / Internet Download Manager.
+        <p class="compare-note">
+          Independent open-source project inspired by classic download manager workflows — not affiliated with or endorsed by Tonec Inc. / Internet Download Manager.
         </p>
       </div>
     </section>
 
     <!-- Setup Guide -->
-    <section class="section section-alt" id="setup">
+    <section class="section" id="setup">
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Quick Setup Guide</span>
           <h2>Install in Under 2 Minutes</h2>
-          <p>Everything needed for file and video downloading is already bundled. Only the browser extension takes one quick manual step inside Chrome/Brave/Edge/Firefox.</p>
+          <p>Everything needed for file and video downloading is already bundled. Only the browser extension takes one quick manual step inside Chrome, Brave, Edge, or Firefox.</p>
         </div>
 
         <div class="tabs" role="tablist">
@@ -411,20 +624,20 @@
           <h3>Debian 12+, Ubuntu 22.04+, Zorin OS 17+, Linux Mint 21+, Pop!_OS, Kali</h3>
           <div class="code-box">
             <button class="copy-btn" data-copy>Copy</button>
-            <pre>sudo apt install ./idm-rs_0.9.3_amd64.deb</pre>
+            <pre>sudo apt install ./idm-rs_<span data-ver-raw>0.9.3</span>_amd64.deb</pre>
           </div>
-          <p>Bundled <code>ffmpeg</code> and <code>yt-dlp</code> install cleanly in <code>/usr/lib/idm-rs/bin/</code> without conflicting with system packages. Then launch <strong>IDM-RS</strong> from your app menu — the guided <strong>Connect Browser Extension</strong> popup opens automatically.</p>
+          <p>Bundled <code>ffmpeg</code> and <code>yt-dlp</code> install cleanly into <code>/usr/lib/idm-rs/bin/</code> without conflicting with system packages. Launch <strong>IDM-RS</strong> from your app menu — the guided <strong>Connect Browser Extension</strong> popup opens automatically.</p>
         </div>
 
         <div class="tab-panel" data-panel="windows">
           <h3>Windows 10 &amp; Windows 11 (x64)</h3>
           <ol>
-            <li>Download and run <strong>IDM-RS-0.9.3-Setup-x64.exe</strong> (no admin password needed).</li>
+            <li>Download and run <strong>IDM-RS-<span data-ver-raw>0.9.3</span>-Setup-x64.exe</strong> (no admin password needed).</li>
             <li>The installer places <code>idm-rs.exe</code>, <code>ffmpeg.exe</code>, <code>yt-dlp.exe</code>, and the browser extension in <code>%LOCALAPPDATA%\Programs\IDM-RS</code> and creates Desktop &amp; Start Menu shortcuts.</li>
             <li>On first launch, follow the <strong>Connect Browser Extension</strong> popup to load the <code>extension\</code> folder and paste your Extension ID.</li>
           </ol>
           <div class="callout">
-            <strong>Windows SmartScreen note:</strong> Because IDM-RS is a free community open-source build without an expensive EV code-signing certificate, Windows may show <em>“Windows protected your PC”</em> on first run. Verify the SHA-256 checksum if desired, then click <strong>More info → Run anyway</strong>.
+            <strong>Windows SmartScreen note:</strong> Because IDM-RS is a free community open-source build without an expensive EV code-signing certificate yet, Windows may show <em>“Windows protected your PC”</em> on first run. Verify the SHA-256 checksum if desired, then click <strong>More info → Run anyway</strong>.
           </div>
         </div>
 
@@ -438,8 +651,8 @@
           <p>Option B — install the all-in-one tarball directly:</p>
           <div class="code-box">
             <button class="copy-btn" data-copy>Copy</button>
-            <pre>tar -xzf idm-rs-0.9.3-linux-x86_64.tar.gz
-cd idm-rs-0.9.3-linux-x86_64
+            <pre>tar -xzf idm-rs-<span data-ver-raw>0.9.3</span>-linux-x86_64.tar.gz
+cd idm-rs-<span data-ver-raw>0.9.3</span>-linux-x86_64
 ./install.sh</pre>
           </div>
         </div>
@@ -448,8 +661,8 @@ cd idm-rs-0.9.3-linux-x86_64
           <h3>Fedora, openSUSE, Void, Gentoo &amp; Other Linux Distros</h3>
           <div class="code-box">
             <button class="copy-btn" data-copy>Copy</button>
-            <pre>tar -xzf idm-rs-0.9.3-linux-x86_64.tar.gz
-cd idm-rs-0.9.3-linux-x86_64
+            <pre>tar -xzf idm-rs-<span data-ver-raw>0.9.3</span>-linux-x86_64.tar.gz
+cd idm-rs-<span data-ver-raw>0.9.3</span>-linux-x86_64
 ./install.sh</pre>
           </div>
           <p>No Rust or root privileges required — installs neatly into <code>~/.local/bin</code>, <code>~/.local/lib/idm-rs/bin</code> (bundled <code>ffmpeg</code> &amp; <code>yt-dlp</code>), and <code>~/.local/share/idm-rs/extension</code>.</p>
@@ -469,40 +682,127 @@ cd idm-rs-0.9.3-linux-x86_64
       </div>
     </section>
 
-    <!-- Security -->
+    <!-- Official Changelog (Live-hydrated from GitHub Releases) -->
+    <section class="section section-alt" id="changelog">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow">Active Development</span>
+          <h2>Latest Release Notes &amp; Changelog</h2>
+          <p>Every update is versioned, unit-tested, and published automatically via GitHub Actions.</p>
+        </div>
+
+        <div class="changelog-grid" id="changelog-list">
+          <article class="changelog-card is-latest">
+            <div class="changelog-head">
+              <span class="pill pill-green">v0.9.3 • Latest</span>
+              <span class="changelog-date">Dec 2026</span>
+            </div>
+            <h3>Speed Engine Overhaul, Parallel Streams &amp; SHA-256 Verifier</h3>
+            <ul>
+              <li>Dedicated HTTP/1.1 sockets (<code>TCP_NODELAY</code> + 32-slot pool), 256 KiB RAM write buffering, and ETA-based work-stealing.</li>
+              <li>Parallel YouTube Video + Audio downloading with unified 100% full-width blue segmented bar.</li>
+              <li>Exact byte-cover &amp; disk-size verification, <code>ETag</code>/<code>If-Range</code> resume guard, built-in SHA-256 verifier, and ThinLTO stripped binary (27 MB → 15 MB).</li>
+            </ul>
+            <a class="changelog-link" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/tag/v0.9.3" target="_blank" rel="noopener">View v0.9.3 on GitHub →</a>
+          </article>
+
+          <article class="changelog-card">
+            <div class="changelog-head">
+              <span class="pill">v0.9.2</span>
+              <span class="changelog-date">Dec 2026</span>
+            </div>
+            <h3>Wayland Responsiveness &amp; Automatic YouTube 403 Recovery</h3>
+            <ul>
+              <li>Eliminated GNOME Wayland "Not Responding" stalls via non-blocking swap interval, cached dialog titles &amp; tool checks, and background state saves.</li>
+              <li>Added automatic IPv4 + alternate player-client + cookie retry on YouTube <code>HTTP 403</code> errors and wrapped status labels.</li>
+            </ul>
+            <a class="changelog-link" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/tag/v0.9.2" target="_blank" rel="noopener">View v0.9.2 on GitHub →</a>
+          </article>
+
+          <article class="changelog-card">
+            <div class="changelog-head">
+              <span class="pill">v0.9.1</span>
+              <span class="changelog-date">Dec 2026</span>
+            </div>
+            <h3>Smart Filename Detection for Redirected CDN &amp; GitHub Links</h3>
+            <ul>
+              <li>Automatically resolves real filenames from signed S3 / GitHub Release redirects (<code>response-content-disposition</code>) instead of opaque UUID strings.</li>
+              <li>Upgrades opaque filenames cleanly once server probe metadata arrives.</li>
+            </ul>
+            <a class="changelog-link" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/tag/v0.9.1" target="_blank" rel="noopener">View v0.9.1 on GitHub →</a>
+          </article>
+        </div>
+
+        <div class="changelog-footer">
+          <a class="btn btn-outline" href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases" target="_blank" rel="noopener">Browse Full Release History on GitHub →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security & Technical Specifications -->
     <section class="section" id="security">
       <div class="container">
         <div class="section-head">
-          <span class="eyebrow">Security &amp; Trust</span>
+          <span class="eyebrow">Security, Privacy &amp; System Requirements</span>
           <h2>Transparent, Auditable &amp; Built With Modern Safety</h2>
-          <p>Downloading software shouldn't require trusting closed cracks or shady mirror sites. Every IDM-RS binary is built directly from public source code on GitHub Actions.</p>
+          <p>Downloading software shouldn't mean risking cracked binaries or shady mirror portals. Every IDM-RS binary is compiled directly from public Rust source code on GitHub Actions.</p>
         </div>
 
         <div class="sec-grid">
           <article class="sec-card">
+            <div class="sec-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
             <h3>Public Reproducible CI Builds</h3>
-            <p>Every <code>.exe</code>, <code>.deb</code>, and <code>.tar.gz</code> is compiled publicly by GitHub Actions from tagged commits — never secretly repackaged by third-party download portals.</p>
+            <p>Every <code>.exe</code>, <code>.deb</code>, and <code>.tar.gz</code> is compiled publicly by GitHub Actions from tagged commits — never repackaged by third-party download portals.</p>
           </article>
           <article class="sec-card">
+            <div class="sec-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></div>
             <h3>SHA-256 Checksum Verification</h3>
-            <p>Every release ships <code>SHA256SUMS.txt</code> and <code>SHA256SUMS-windows.txt</code> so you can mathematically verify your installer wasn't tampered with.</p>
+            <p>Every release ships <code>SHA256SUMS.txt</code> and <code>SHA256SUMS-windows.txt</code>, and IDM-RS includes a built-in SHA-256 verifier for every file you download.</p>
           </article>
           <article class="sec-card">
+            <div class="sec-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
             <h3>Memory-Safe Rust + Modern TLS</h3>
-            <p>Written in Rust to prevent whole classes of buffer-overflow vulnerabilities, and uses <code>rustls</code> for modern HTTPS encryption instead of legacy OpenSSL builds.</p>
+            <p>Written in Rust to prevent buffer-overflow vulnerabilities, and powered by <code>rustls</code> for modern HTTPS encryption instead of legacy OpenSSL builds.</p>
           </article>
           <article class="sec-card">
+            <div class="sec-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
             <h3>User-Scoped Local IPC</h3>
-            <p>Browser communication stays strictly local: <code>chmod 0600</code> Unix domain socket on Linux and token-authenticated loopback TCP (<code>127.0.0.1</code>) on Windows.</p>
+            <p>Browser messaging stays strictly local: <code>chmod 0600</code> Unix socket on Linux and token-authenticated loopback TCP (<code>127.0.0.1</code>) on Windows.</p>
           </article>
           <article class="sec-card">
+            <div class="sec-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></div>
             <h3>No Telemetry or Hidden Ads</h3>
-            <p>The desktop app contains zero analytics, zero tracking beacons, and zero in-app ads. History and settings remain locally on your own computer.</p>
+            <p>The desktop app contains zero analytics, zero tracking beacons, and zero in-app ads. History and settings remain strictly local on your machine.</p>
           </article>
           <article class="sec-card">
+            <div class="sec-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
             <h3>Private Vulnerability Reporting</h3>
-            <p>Found a security bug? Submit a private GitHub Security Advisory via our <a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/security/advisories/new" target="_blank" rel="noopener">Security Policy</a> rather than posting publicly.</p>
+            <p>Found a security bug? Report it privately through our <a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/security/advisories/new" target="_blank" rel="noopener">GitHub Security Advisory</a> policy.</p>
           </article>
+        </div>
+
+        <!-- System Requirements Card -->
+        <div class="specs-strip">
+          <div class="spec-item">
+            <span class="spec-label">Windows</span>
+            <strong>Windows 10 / 11 (x64)</strong>
+            <span>Inno Setup or Portable ZIP • No Admin</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">Linux</span>
+            <strong>x86_64 • glibc 2.35+</strong>
+            <span>Wayland &amp; X11 • .deb, .tar.gz, PKGBUILD</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">Core Engine</span>
+            <strong>Pure Rust (~15 MB)</strong>
+            <span>Tokio + Reqwest + Rustls + egui/glow</span>
+          </div>
+          <div class="spec-item">
+            <span class="spec-label">Bundled Media</span>
+            <strong>ffmpeg + yt-dlp</strong>
+            <span>Pre-packaged + 1-click in-app yt-dlp updater</span>
+          </div>
         </div>
       </div>
     </section>
@@ -540,8 +840,12 @@ cd idm-rs-0.9.3-linux-x86_64
 
         <div class="faq-list">
           <details open>
-            <summary>Is IDM-RS free forever, and why is it better than downloading cracked IDM?</summary>
-            <p>Yes — IDM-RS is free under the <strong>MIT License</strong>. Cracked download managers frequently bundle spyware or ransomware. With IDM-RS, every line of code is public on GitHub and every release includes SHA-256 checksums built directly by GitHub Actions.</p>
+            <summary>Is IDM-RS free forever, and why is it safer than cracked download managers?</summary>
+            <p>Yes — IDM-RS is free under the <strong>MIT License</strong>. Cracked download managers frequently bundle spyware or ransomware. With IDM-RS, every line of code is public on GitHub, compiled on GitHub Actions, and verified with SHA-256 checksums.</p>
+          </details>
+          <details>
+            <summary>How does IDM-RS verify downloaded files aren't corrupted?</summary>
+            <p>IDM-RS validates <code>ETag</code> / <code>If-Range</code> on resume, performs a strict contiguous byte-cover and disk-size check before atomically renaming <code>.idmpart</code> to your final file, and provides a built-in <strong>SHA-256</strong> verifier right inside File Properties and the Download Complete popup.</p>
           </details>
           <details>
             <summary>Why do I have to load the browser extension manually?</summary>
@@ -557,7 +861,7 @@ cd idm-rs-0.9.3-linux-x86_64
           </details>
           <details>
             <summary>Why does Windows SmartScreen show a warning on the .exe?</summary>
-            <p>IDM-RS is an independent free open-source project without a paid commercial code-signing certificate yet (donations help fund one!). Check the SHA-256 hash against <code>SHA256SUMS-windows.txt</code> if you want extra peace of mind, then choose <strong>More info → Run anyway</strong>.</p>
+            <p>IDM-RS is an independent free open-source project without a paid commercial EV code-signing certificate yet (donations help fund one!). Check the SHA-256 hash against <code>SHA256SUMS-windows.txt</code> if you want extra peace of mind, then choose <strong>More info → Run anyway</strong>.</p>
           </details>
           <details>
             <summary>How do I uninstall IDM-RS?</summary>
@@ -576,12 +880,13 @@ cd idm-rs-0.9.3-linux-x86_64
             <img src="images/idm-rs.png" alt="IDM-RS Logo" width="28" height="28" />
             <span>IDM-RS</span>
           </a>
-          <p style="max-width:340px; margin:8px 0 0;">Free, open-source, pure-Rust recreation of the classic Internet Download Manager workflow for Linux &amp; Windows. Built by <strong>detective01-tech</strong>.</p>
+          <p class="footer-about">Free, open-source, pure-Rust recreation of the classic Internet Download Manager workflow for Linux &amp; Windows. Built and maintained by <strong>detective01-tech</strong>.</p>
         </div>
         <div>
           <h4>Product</h4>
           <ul>
             <li><a href="#downloads">Downloads</a></li>
+            <li><a href="#how-it-works">How It Works</a></li>
             <li><a href="#features">Features</a></li>
             <li><a href="#screenshots">Screenshots</a></li>
             <li><a href="#setup">Setup Guide</a></li>
@@ -592,12 +897,13 @@ cd idm-rs-0.9.3-linux-x86_64
           <ul>
             <li><a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-" target="_blank" rel="noopener">GitHub Repository</a></li>
             <li><a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases" target="_blank" rel="noopener">All Releases</a></li>
+            <li><a href="#changelog">Changelog</a></li>
             <li><a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a></li>
             <li><a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/blob/main/SECURITY.md" target="_blank" rel="noopener">Security Policy</a></li>
           </ul>
         </div>
         <div>
-          <h4>Legal</h4>
+          <h4>Legal &amp; Support</h4>
           <ul>
             <li><a href="privacy.html">Privacy Policy</a></li>
             <li><a href="terms.html">Terms &amp; Disclaimer</a></li>
@@ -609,10 +915,15 @@ cd idm-rs-0.9.3-linux-x86_64
 
       <div class="footer-bottom">
         <span>© 2026 detective01-tech • Released under the MIT License.</span>
-        <span>Independent open-source project — not affiliated with Tonec Inc.</span>
+        <span>Official IDM-RS Project — independent open-source software, not affiliated with Tonec Inc.</span>
       </div>
     </div>
   </footer>
+
+  <!-- Back to Top -->
+  <button class="back-to-top" id="back-to-top" aria-label="Back to top" title="Back to top">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+  </button>
 
   <!-- Lightbox Modal -->
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot viewer">
