@@ -433,6 +433,12 @@ fn youtube_url_detection_and_ytdlp_progress_parsing() {
     assert!(uhd_args.iter().any(|a| a.contains("2160") && a.contains("vcodec^=vp09")));
     assert!(crate::media::is_mp4_compatible_audio(Some("mp4a.40.2")));
     assert!(!crate::media::is_mp4_compatible_audio(Some("opus")));
+    let relaxed = crate::media::format_args_with_mode(MediaFormat::Video1080, true, true);
+    assert!(relaxed.iter().any(|a| a == "bv*+ba/b"));
+    assert!(
+        crate::media::friendly_ytdlp_error("Requested format is not available")
+            .contains("Best Quality")
+    );
     assert_eq!(MediaFormat::from_wire_str("video_1440"), Some(MediaFormat::Video1440));
     assert_eq!(MediaFormat::from_wire_str("4k"), Some(MediaFormat::Video2160));
 }

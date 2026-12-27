@@ -655,7 +655,19 @@ fn draw_overall_green_bar(ui: &mut egui::Ui, task: &DownloadTask) {
     };
 
     if let Some(frac) = task.progress_fraction() {
-        let w = inner.width() * frac.clamp(0.0, 1.0);
+        let clamped = frac.clamp(0.0, 1.0);
+        let smooth_frac = if clamped <= 0.0 || task.status == DownloadStatus::Complete {
+            clamped
+        } else {
+            ui.ctx()
+                .animate_value_with_time(
+                    egui::Id::new(("idmrs_overall_smooth", task.id)),
+                    clamped,
+                    0.09,
+                )
+                .clamp(0.0, 1.0)
+        };
+        let w = inner.width() * smooth_frac;
         if w > 0.5 {
             let fill = Rect::from_min_size(inner.min, Vec2::new(w, inner.height()));
             draw_pill(&cp, fill);
@@ -714,7 +726,19 @@ fn draw_segmented_connections_bar(ui: &mut egui::Ui, task: &DownloadTask) {
                     Some(e) => inner.left() + ((e + 1) as f32 / total_f) * width,
                     None => inner.right(),
                 };
-                let dl_end_x = (start_x + (seg.downloaded as f32 / total_f) * width).min(end_x);
+                let target_dl = (seg.downloaded as f32 / total_f).clamp(0.0, 1.0);
+                let smooth_dl = if target_dl <= 0.0 || seg.is_complete() {
+                    target_dl
+                } else {
+                    ui.ctx()
+                        .animate_value_with_time(
+                            egui::Id::new(("idmrs_seg_smooth", task.id, seg.id)),
+                            target_dl,
+                            0.09,
+                        )
+                        .clamp(0.0, 1.0)
+                };
+                let dl_end_x = (start_x + smooth_dl * width).min(end_x);
 
                 if dl_end_x > start_x + 0.5 {
                     let seg_rect = Rect::from_min_max(

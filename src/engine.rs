@@ -56,13 +56,13 @@ use tokio::task::JoinSet;
 use uuid::Uuid;
 
 const MIN_SEGMENT_SIZE: u64 = 256 * 1024;
-/// Per-worker RAM buffer flushed in one positional write (reduces syscalls & lock contention ~25x).
-const WRITE_BUF_CAP: usize = 256 * 1024;
-/// Minimum remaining bytes required to split an active segment (strictly >= 2 * WRITE_BUF_CAP
+/// Per-worker RAM buffer flushed in one positional write (reduces syscalls ~16x while keeping progress fluid).
+const WRITE_BUF_CAP: usize = 128 * 1024;
+/// Minimum remaining bytes required to split an active segment (strictly >= 4 * WRITE_BUF_CAP
 /// so dynamic work-stealing can never overlap an in-flight worker buffer).
-const MIN_SPLIT_REMAINING: u64 = 1024 * 1024;
-/// Flush partial worker buffers at least this often so live progress stays smooth on slow links.
-const FLUSH_INTERVAL: Duration = Duration::from_millis(180);
+const MIN_SPLIT_REMAINING: u64 = 512 * 1024;
+/// Flush partial worker buffers at least this often so live progress bars advance smoothly (~13 Hz).
+const FLUSH_INTERVAL: Duration = Duration::from_millis(75);
 /// Max time to wait for a server to answer a segment request before retrying.
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 /// If a connection delivers no data for this long, drop it and reconnect from the same offset.
@@ -767,7 +767,7 @@ async fn run_download_impl(
     let reporter_tx = event_tx.clone();
     let reporter_flag = reporter_done.clone();
     let reporter_handle = tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(Duration::from_millis(200));
+        let mut ticker = tokio::time::interval(Duration::from_millis(75));
         loop {
             ticker.tick().await;
             if reporter_flag.load(Ordering::Relaxed) {
@@ -1059,7 +1059,7 @@ async fn flush_worker_buf(
 
         *window_bytes += write_len as u64;
         let elapsed = window_start.elapsed().as_secs_f64();
-        let new_speed = if elapsed >= 0.25 {
+        let new_speed = if elapsed >= 0.30 {
             let s = (*window_bytes as f64 / elapsed) as u64;
             *window_start = Instant::now();
             *window_bytes = 0;
@@ -1071,8 +1071,12 @@ async fn flush_worker_buf(
         let mut g = shared.lock().await;
         let seg = &mut g.segments[seg_idx];
         seg.downloaded += write_len as u64;
-        if let Some(s) = new_speed {
-            seg.speed_bps = s;
+        if let Some(instant) = new_speed {
+            seg.speed_bps = if seg.speed_bps > 0 {
+                (seg.speed_bps.saturating_mul(65) + instant.saturating_mul(35)) / 100
+            } else {
+                instant
+            };
         }
         if reached_end {
             seg.status = SegmentStatus::Done;

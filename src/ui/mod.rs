@@ -2375,7 +2375,7 @@ impl eframe::App for IdmApp {
             }
 
             if self.manager.has_active() || self.file_info_dialog.probing {
-                ctx.request_repaint_after(std::time::Duration::from_millis(180));
+                ctx.request_repaint_after(std::time::Duration::from_millis(65));
             } else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(450));
             }
@@ -2831,7 +2831,7 @@ impl eframe::App for IdmApp {
 
         // Smooth, low-CPU repaint pacing across multiple open progress windows
         if self.manager.has_active() || self.file_info_dialog.probing {
-            ctx.request_repaint_after(std::time::Duration::from_millis(180));
+            ctx.request_repaint_after(std::time::Duration::from_millis(65));
         } else {
             ctx.request_repaint_after(std::time::Duration::from_millis(450));
         }

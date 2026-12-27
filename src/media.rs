@@ -122,6 +122,11 @@ pub fn friendly_ytdlp_error(raw: &str) -> String {
         "YouTube requested bot verification — refresh YouTube while signed in, wait a minute, and click Resume".to_string()
     } else if lower.contains("403") || lower.contains("forbidden") {
         "HTTP 403 Forbidden — click Resume, or Options → Browser → Update yt-dlp".to_string()
+    } else if lower.contains("requested format is not available")
+        || lower.contains("no video formats found")
+    {
+        "Requested quality unavailable on this stream — click Resume or choose Best Quality (MP4)"
+            .to_string()
     } else {
         raw.to_string()
     }
@@ -130,6 +135,11 @@ pub fn friendly_ytdlp_error(raw: &str) -> String {
 fn is_forbidden_error(err: &str) -> bool {
     let l = err.to_ascii_lowercase();
     l.contains("403") || l.contains("forbidden")
+}
+
+fn is_format_unavailable_error(err: &str) -> bool {
+    let l = err.to_ascii_lowercase();
+    l.contains("requested format is not available") || l.contains("no video formats found")
 }
 
 fn is_bot_check_error(err: &str) -> bool {
@@ -354,8 +364,26 @@ pub fn is_mp4_compatible_audio(acodec: Option<&str>) -> bool {
         || lower == "alac"
 }
 
+#[cfg(test)]
 pub fn format_args(format: MediaFormat, has_ffmpeg: bool) -> Vec<String> {
-    let mut args = vec!["-f".to_string(), format_selector(format, has_ffmpeg).to_string()];
+    format_args_with_mode(format, has_ffmpeg, false)
+}
+
+pub fn format_args_with_mode(
+    format: MediaFormat,
+    has_ffmpeg: bool,
+    relaxed: bool,
+) -> Vec<String> {
+    let selector = if relaxed {
+        match format {
+            MediaFormat::AudioMp3 | MediaFormat::AudioM4a => "ba/b",
+            _ if has_ffmpeg => "bv*+ba/b",
+            _ => "b",
+        }
+    } else {
+        format_selector(format, has_ffmpeg)
+    };
+    let mut args = vec!["-f".to_string(), selector.to_string()];
     match format {
         MediaFormat::AudioMp3 => {
             args.extend([
@@ -1308,7 +1336,7 @@ async fn download_direct_streams_segmented(
                                         g.audio_speed = snap.speed_bps;
                                         g.audio_segs = snap.segments;
                                     }
-                                    if g.last_emit.elapsed() >= std::time::Duration::from_millis(180) {
+                                    if g.last_emit.elapsed() >= std::time::Duration::from_millis(75) {
                                         g.last_emit = std::time::Instant::now();
                                         let combined_snap = g.build_snapshot(task_id, &fname, false);
                                         let _ = fwd_tx.send(EngineEvent::Progress(combined_snap));
@@ -1676,9 +1704,10 @@ async fn run_ytdlp_fallback(
     let mut use_cookies = false;
     let mut force_ipv4 = false;
     let mut single_conn = false;
+    let mut relaxed_format = false;
     let mut alt_client: Option<&str> = None;
 
-    for attempt in 0..3 {
+    for attempt in 0..4 {
         let cookie_file = if use_cookies {
             task.cookies
                 .as_deref()
@@ -1690,6 +1719,8 @@ async fn run_ytdlp_fallback(
 
         let status_label = if attempt == 0 {
             "Connecting via yt-dlp..."
+        } else if relaxed_format {
+            "Retrying with compatible fallback stream..."
         } else if use_cookies {
             "Retrying with browser session cookies..."
         } else if alt_client.is_some() {
@@ -1708,6 +1739,7 @@ async fn run_ytdlp_fallback(
             cookie_file.as_ref().map(|c| c.path.as_path()),
             force_ipv4,
             single_conn,
+            relaxed_format,
             alt_client,
             status_label,
         )
@@ -1727,14 +1759,29 @@ async fn run_ytdlp_fallback(
                     use_cookies = true;
                     continue;
                 }
+                // If a restricted player client or codec filter had no matching format,
+                // drop the client override and fall back to any available format cleanly!
+                if is_format_unavailable_error(&raw_err) {
+                    if alt_client.is_some() || !relaxed_format {
+                        alt_client = None;
+                        relaxed_format = true;
+                        continue;
+                    }
+                    if !use_cookies
+                        && task.cookies.as_deref().is_some_and(|c| !c.trim().is_empty())
+                    {
+                        use_cookies = true;
+                        continue;
+                    }
+                }
                 // HTTP 403 commonly happens from VPN IPv4/IPv6 signature mismatch or an
                 // incompatible YouTube player client / high parallel chunk count.
                 if is_forbidden_error(&raw_err) {
-                    if !single_conn || !force_ipv4 || (is_yt && alt_client.is_none()) {
+                    if !single_conn || !force_ipv4 || (is_yt && alt_client.is_none() && !relaxed_format) {
                         force_ipv4 = true;
                         single_conn = true;
-                        if is_yt {
-                            alt_client = Some("youtube:player_client=web_safari,mweb");
+                        if is_yt && !relaxed_format {
+                            alt_client = Some("youtube:player_client=android_vr,tv,default");
                         }
                         continue;
                     }
@@ -1742,6 +1789,7 @@ async fn run_ytdlp_fallback(
                         && task.cookies.as_deref().is_some_and(|c| !c.trim().is_empty())
                     {
                         use_cookies = true;
+                        alt_client = None;
                         continue;
                     }
                 }
@@ -1753,8 +1801,10 @@ async fn run_ytdlp_fallback(
                 let msg = friendly_ytdlp_error(&raw_err);
                 let seg_err = if is_forbidden_error(&raw_err) {
                     "HTTP 403"
+                } else if is_format_unavailable_error(&raw_err) {
+                    "Format unavailable"
                 } else {
-                    "Error"
+                    "Failed"
                 };
                 let _ = event_tx.send(EngineEvent::Failed(ProgressSnapshot {
                     id: task.id,
@@ -1801,6 +1851,7 @@ async fn run_ytdlp_attempt(
     cookie_file: Option<&Path>,
     force_ipv4: bool,
     single_conn: bool,
+    relaxed_format: bool,
     extractor_args: Option<&str>,
     initial_status: &str,
 ) -> YtDlpOutcome {
@@ -1888,7 +1939,7 @@ async fn run_ytdlp_attempt(
 
     cmd.arg("-o").arg(&output_template);
 
-    for a in format_args(format, has_ffmpeg) {
+    for a in format_args_with_mode(format, has_ffmpeg, relaxed_format) {
         cmd.arg(a);
     }
 
@@ -1974,7 +2025,7 @@ async fn run_ytdlp_attempt(
                             let (agg_dl, agg_total, agg_speed, detail) =
                                 tracker.on_event(dl, total, speed, &st);
                             let force_emit = st == "finished"
-                                || last_emit.elapsed() >= std::time::Duration::from_millis(200);
+                                || last_emit.elapsed() >= std::time::Duration::from_millis(90);
                             if force_emit {
                                 last_emit = std::time::Instant::now();
                                 let seg_status = if st == "finished" && !expect_two_streams {
