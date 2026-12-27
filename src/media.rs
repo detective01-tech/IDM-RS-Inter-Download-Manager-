@@ -280,54 +280,78 @@ pub fn ffmpeg_available() -> bool {
     find_binary("ffmpeg").is_some()
 }
 
+/// Selects universally playable H.264 (`avc1`) + AAC (`mp4a`) MP4 streams first so downloaded
+/// videos play natively on Samsung/LG LED TVs, WhatsApp, phones, Windows, and Linux without
+/// hitting unsupported AV1 (`av01`) or Opus-in-MP4 errors.
 pub fn format_selector(format: MediaFormat, has_ffmpeg: bool) -> &'static str {
     match format {
         MediaFormat::VideoBest => {
             if has_ffmpeg {
-                "bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b"
+                "bv*[vcodec^=avc1]+ba[acodec^=mp4a]/bv*[vcodec^=avc1]+ba[ext=m4a]/bv*[vcodec^=avc1]+ba/bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b[vcodec^=avc1]/b[ext=mp4]/b"
             } else {
-                "b[ext=mp4]/b"
+                "b[vcodec^=avc1][acodec^=mp4a]/b[vcodec^=avc1]/b[ext=mp4]/b"
             }
         }
         MediaFormat::Video2160 => {
             if has_ffmpeg {
-                "bv*[height<=2160][ext=mp4]+ba[ext=m4a]/bv*[height<=2160]+ba/b[height<=2160]/b"
+                "bv*[height<=2160][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=2160][vcodec^=vp09]+ba[acodec^=mp4a]/bv*[height<=2160][vcodec^=vp9]+ba[acodec^=mp4a]/bv*[height<=2160][ext=mp4]+ba[ext=m4a]/bv*[height<=2160]+ba/b[height<=2160]/b"
             } else {
-                "b[height<=2160][ext=mp4]/b[height<=2160]/b"
+                "b[height<=2160][vcodec^=avc1]/b[height<=2160][ext=mp4]/b[height<=2160]/b"
             }
         }
         MediaFormat::Video1440 => {
             if has_ffmpeg {
-                "bv*[height<=1440][ext=mp4]+ba[ext=m4a]/bv*[height<=1440]+ba/b[height<=1440]/b"
+                "bv*[height<=1440][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=1440][vcodec^=vp09]+ba[acodec^=mp4a]/bv*[height<=1440][vcodec^=vp9]+ba[acodec^=mp4a]/bv*[height<=1440][ext=mp4]+ba[ext=m4a]/bv*[height<=1440]+ba/b[height<=1440]/b"
             } else {
-                "b[height<=1440][ext=mp4]/b[height<=1440]/b"
+                "b[height<=1440][vcodec^=avc1]/b[height<=1440][ext=mp4]/b[height<=1440]/b"
             }
         }
         MediaFormat::Video1080 => {
             if has_ffmpeg {
-                "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/b"
+                "bv*[height<=1080][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080][vcodec^=avc1]+ba/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080][vcodec^=avc1]/b[height<=1080][ext=mp4]/b[height<=1080]/b"
             } else {
-                "b[height<=1080][ext=mp4]/b[height<=1080]/b"
+                "b[height<=1080][vcodec^=avc1][acodec^=mp4a]/b[height<=1080][vcodec^=avc1]/b[height<=1080][ext=mp4]/b[height<=1080]/b"
             }
         }
         MediaFormat::Video720 => {
             if has_ffmpeg {
-                "bv*[height<=720][ext=mp4]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720]/b"
+                "bv*[height<=720][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=720][vcodec^=avc1]+ba/bv*[height<=720][ext=mp4]+ba[ext=m4a]/bv*[height<=720]+ba/b[height<=720][vcodec^=avc1]/b[height<=720][ext=mp4]/b[height<=720]/b"
             } else {
-                "b[height<=720][ext=mp4]/b[height<=720]/b"
+                "b[height<=720][vcodec^=avc1][acodec^=mp4a]/b[height<=720][vcodec^=avc1]/b[height<=720][ext=mp4]/b[height<=720]/b"
             }
         }
         MediaFormat::Video480 => {
             if has_ffmpeg {
-                "bv*[height<=480][ext=mp4]+ba[ext=m4a]/bv*[height<=480]+ba/b[height<=480]/b"
+                "bv*[height<=480][vcodec^=avc1]+ba[acodec^=mp4a]/bv*[height<=480][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=480][vcodec^=avc1]+ba/bv*[height<=480][ext=mp4]+ba[ext=m4a]/bv*[height<=480]+ba/b[height<=480][vcodec^=avc1]/b[height<=480][ext=mp4]/b[height<=480]/b"
             } else {
-                "b[height<=480][ext=mp4]/b[height<=480]/b"
+                "b[height<=480][vcodec^=avc1][acodec^=mp4a]/b[height<=480][vcodec^=avc1]/b[height<=480][ext=mp4]/b[height<=480]/b"
             }
         }
-        MediaFormat::Video360 => "b[height<=360][ext=mp4]/b[height<=360]/b",
+        MediaFormat::Video360 => {
+            if has_ffmpeg {
+                "b[height<=360][vcodec^=avc1][acodec^=mp4a]/bv*[height<=360][vcodec^=avc1]+ba[acodec^=mp4a]/b[height<=360][ext=mp4]/b[height<=360]/b"
+            } else {
+                "b[height<=360][vcodec^=avc1][acodec^=mp4a]/b[height<=360][vcodec^=avc1]/b[height<=360][ext=mp4]/b[height<=360]/b"
+            }
+        }
         MediaFormat::AudioMp3 => "ba/b",
-        MediaFormat::AudioM4a => "ba[ext=m4a]/ba/b",
+        MediaFormat::AudioM4a => "ba[acodec^=mp4a]/ba[ext=m4a]/ba/b",
     }
+}
+
+/// Returns true if an audio codec can be stream-copied cleanly into an MP4 container for TVs & WhatsApp.
+pub fn is_mp4_compatible_audio(acodec: Option<&str>) -> bool {
+    let Some(raw) = acodec.map(str::trim).filter(|s| !s.is_empty()) else {
+        return true;
+    };
+    let lower = raw.to_ascii_lowercase();
+    lower == "none"
+        || lower.starts_with("mp4a")
+        || lower.starts_with("aac")
+        || lower == "mp3"
+        || lower.starts_with("ac-3")
+        || lower.starts_with("ec-3")
+        || lower == "alac"
 }
 
 pub fn format_args(format: MediaFormat, has_ffmpeg: bool) -> Vec<String> {
@@ -355,9 +379,15 @@ pub fn format_args(format: MediaFormat, has_ffmpeg: bool) -> Vec<String> {
         | MediaFormat::Video1080
         | MediaFormat::Video720
         | MediaFormat::Video480
+        | MediaFormat::Video360
             if has_ffmpeg =>
         {
-            args.extend(["--merge-output-format".to_string(), "mp4".to_string()]);
+            args.extend([
+                "--merge-output-format".to_string(),
+                "mp4".to_string(),
+                "--postprocessor-args".to_string(),
+                "Merger+ffmpeg:-movflags +faststart".to_string(),
+            ]);
         }
         _ => {}
     }
@@ -516,6 +546,7 @@ struct ResolvedStream {
     url: String,
     filesize: Option<u64>,
     ext: String,
+    acodec: Option<String>,
     user_agent: Option<String>,
     referer: Option<String>,
     is_hls_or_dash: bool,
@@ -547,6 +578,10 @@ fn parse_stream(val: &Value) -> Option<ResolvedStream> {
         .and_then(|v| v.as_str())
         .unwrap_or("mp4")
         .to_string();
+    let acodec = val
+        .get("acodec")
+        .and_then(|v| v.as_str())
+        .map(String::from);
     let headers = val.get("http_headers");
     let user_agent = headers
         .and_then(|h| h.get("User-Agent"))
@@ -560,6 +595,7 @@ fn parse_stream(val: &Value) -> Option<ResolvedStream> {
         url,
         filesize,
         ext,
+        acodec,
         user_agent,
         referer,
         is_hls_or_dash,
@@ -1550,12 +1586,23 @@ async fn download_direct_streams_segmented(
             mime_type: None,
             file_name: Some(target_name.to_string()),
         }));
-        let out = hidden_command(&ffmpeg_bin)
-            .args(["-y", "-loglevel", "error", "-i"])
+        let audio_compat = resolved
+            .streams
+            .get(1)
+            .is_none_or(|s| is_mp4_compatible_audio(s.acodec.as_deref()));
+        let mut ff = hidden_command(&ffmpeg_bin);
+        ff.args(["-y", "-loglevel", "error", "-i"])
             .arg(&temp_files[0])
             .arg("-i")
             .arg(&temp_files[1])
-            .args(["-c", "copy", "-movflags", "+faststart"])
+            .args(["-c:v", "copy"]);
+        if audio_compat {
+            ff.args(["-c:a", "copy"]);
+        } else {
+            ff.args(["-c:a", "aac", "-b:a", "192k"]);
+        }
+        let out = ff
+            .args(["-movflags", "+faststart"])
             .arg(final_path)
             .status()
             .await;

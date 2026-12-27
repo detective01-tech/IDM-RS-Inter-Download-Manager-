@@ -426,8 +426,13 @@ fn youtube_url_detection_and_ytdlp_progress_parsing() {
     assert!(mp3_args.contains(&"mp3".to_string()));
     let hd_args = format_args(MediaFormat::Video1080, true);
     assert!(hd_args.iter().any(|a| a.contains("1080")));
+    assert!(hd_args.iter().any(|a| a.contains("vcodec^=avc1") && a.contains("acodec^=mp4a")));
+    let best_args = format_args(MediaFormat::VideoBest, true);
+    assert!(best_args.iter().any(|a| a.starts_with("bv*[vcodec^=avc1]+ba[acodec^=mp4a]")));
     let uhd_args = format_args(MediaFormat::Video2160, true);
-    assert!(uhd_args.iter().any(|a| a.contains("2160")));
+    assert!(uhd_args.iter().any(|a| a.contains("2160") && a.contains("vcodec^=vp09")));
+    assert!(crate::media::is_mp4_compatible_audio(Some("mp4a.40.2")));
+    assert!(!crate::media::is_mp4_compatible_audio(Some("opus")));
     assert_eq!(MediaFormat::from_wire_str("video_1440"), Some(MediaFormat::Video1440));
     assert_eq!(MediaFormat::from_wire_str("4k"), Some(MediaFormat::Video2160));
 }
