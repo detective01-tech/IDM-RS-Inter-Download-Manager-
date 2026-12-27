@@ -1,5 +1,7 @@
 use crate::classify::sanitize_filename;
-use crate::engine::{run_download_prevalidated, EngineEvent, ProgressSnapshot};
+use crate::engine::{
+    run_download_prevalidated, run_download_prevalidated_with_cap, EngineEvent, ProgressSnapshot,
+};
 use crate::limiter::SpeedLimiter;
 use crate::model::{
     AppSettings, DownloadStatus, DownloadTask, MediaFormat, ProxyMode, SegmentState, SegmentStatus,
@@ -8,11 +10,11 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
-use tokio::sync::{mpsc, Semaphore};
+use tokio::sync::{mpsc, Notify, Semaphore};
 use url::Url;
 
 /// Limits simultaneous `yt-dlp -J` metadata probes so rapid multi-clicks don't peg CPU/RAM
@@ -830,6 +832,27 @@ pub async fn run_media_download(
         return;
     }
 
+    // Preserve saved resume segments while resolving so clicking Resume never wipes the blue bar!
+    let preview_segments = if !task.segments.is_empty() {
+        task.segments
+            .iter()
+            .cloned()
+            .map(|mut s| {
+                if !s.is_complete() {
+                    s.status = SegmentStatus::Connecting;
+                }
+                s.speed_bps = 0;
+                s
+            })
+            .collect()
+    } else {
+        make_segments_preview(
+            task.max_connections.clamp(1, 8),
+            task.total_size,
+            0,
+            SegmentStatus::Connecting,
+        )
+    };
     let _ = event_tx.send(EngineEvent::Progress(ProgressSnapshot {
         id: task_id,
         status: DownloadStatus::Connecting,
@@ -839,12 +862,7 @@ pub async fn run_media_download(
         speed_bps: 0,
         status_detail: "Resolving video streams...".to_string(),
         error_message: None,
-        segments: make_segments_preview(
-            task.max_connections.clamp(1, 8),
-            task.total_size,
-            0,
-            SegmentStatus::Connecting,
-        ),
+        segments: preview_segments,
         mime_type: task.mime_type.clone(),
         file_name: None,
     }));
@@ -979,6 +997,8 @@ async fn preflight_range_ok(
 }
 
 /// Allocates total connections across parallel video & audio streams proportionally by size.
+/// Guarantees Audio gets at least 2 parallel connections whenever total >= 4 and audio >= 512 KiB
+/// so Audio never crawls on a single YouTube-throttled socket.
 pub fn split_stream_connections(video_size: u64, audio_size: u64, total_conns: usize) -> (usize, usize) {
     let total = total_conns.clamp(1, 32);
     if total <= 1 {
@@ -990,8 +1010,13 @@ pub fn split_stream_connections(video_size: u64, audio_size: u64, total_conns: u
         return (total - a, a);
     }
     let ideal_audio = ((total as u128 * audio_size as u128 + (sum as u128 / 2)) / sum as u128) as usize;
+    let min_audio = if total >= 4 && audio_size >= 512 * 1024 {
+        2
+    } else {
+        1
+    };
     let max_audio = (total / 2).max(1);
-    let audio_conns = ideal_audio.clamp(1, max_audio);
+    let audio_conns = ideal_audio.clamp(min_audio, max_audio);
     let video_conns = total.saturating_sub(audio_conns).max(1);
     (video_conns, audio_conns)
 }
@@ -1186,8 +1211,9 @@ async fn download_direct_streams_segmented(
             (resolved.streams[0].filesize, resolved.streams[1].filesize)
         {
             if video_size > 0 && audio_size > 0 {
-                let (v_conns, a_conns) =
-                    split_stream_connections(video_size, audio_size, task.max_connections.max(1));
+                let full_conns = task.max_connections.clamp(1, 32);
+                let (base_v_conns, base_a_conns) =
+                    split_stream_connections(video_size, audio_size, full_conns);
                 let v_name = format!(".idmrs_{}_0.{}", task.id, resolved.streams[0].ext);
                 let a_name = format!(".idmrs_{}_1.{}", task.id, resolved.streams[1].ext);
                 let v_path = task.save_dir.join(&v_name);
@@ -1199,6 +1225,14 @@ async fn download_direct_streams_segmented(
                     fs::metadata(&v_path).map(|m| m.len() == video_size).unwrap_or(false);
                 let a_already_done =
                     fs::metadata(&a_path).map(|m| m.len() == audio_size).unwrap_or(false);
+
+                // If one stream already completed before Pause/Resume, give ALL connections to the other!
+                let v_conns = if a_already_done { full_conns } else { base_v_conns };
+                let a_conns = if v_already_done { full_conns } else { base_a_conns };
+                let v_cap = Arc::new(AtomicUsize::new(v_conns));
+                let a_cap = Arc::new(AtomicUsize::new(a_conns));
+                let v_notify = Arc::new(Notify::new());
+                let a_notify = Arc::new(Notify::new());
 
                 let v_part = task.save_dir.join(format!("{v_name}.idmpart"));
                 let a_part = task.save_dir.join(format!("{a_name}.idmpart"));
@@ -1385,16 +1419,29 @@ async fn download_direct_streams_segmented(
                     let s_global = global_limiter.clone();
                     let s_task_lim = task_limiter.clone();
                     let s_cancel = sub_cancel.clone();
+                    let (my_cap, my_notify, sibling_cap, sibling_notify) = if idx == 0 {
+                        (v_cap.clone(), v_notify.clone(), a_cap.clone(), a_notify.clone())
+                    } else {
+                        (a_cap.clone(), a_notify.clone(), v_cap.clone(), v_notify.clone())
+                    };
                     let run_handle = tokio::spawn(async move {
-                        run_download_prevalidated(
+                        run_download_prevalidated_with_cap(
                             sub_task,
                             s_settings,
                             s_global,
                             s_task_lim,
-                            s_cancel,
+                            s_cancel.clone(),
                             sub_tx,
+                            my_cap,
+                            my_notify,
                         )
                         .await;
+                        // Whichever stream finishes first immediately hands all freed connections
+                        // to its sibling stream so speed never drops at 80–90%!
+                        if !s_cancel.load(Ordering::Relaxed) {
+                            sibling_cap.store(full_conns, Ordering::Release);
+                            sibling_notify.notify_one();
+                        }
                     });
                     stream_handles.push((run_handle, fwd));
                 }

@@ -942,7 +942,12 @@ fn parallel_stream_connection_allocation() {
 
     let (v8, a8) = split_stream_connections(90_000_000, 15_000_000, 8);
     assert_eq!(v8 + a8, 8);
-    assert!(v8 >= 6 && a8 >= 1);
+    assert!(v8 >= 6 && a8 >= 2);
+
+    // Realistic 210 MB YouTube episode (183 MB video + 27 MB audio): audio still gets >= 2 conns!
+    let (vep, aep) = split_stream_connections(183_410_000, 27_080_000, 8);
+    assert_eq!(vep + aep, 8);
+    assert_eq!((vep, aep), (6, 2));
 
     let (v16, a16) = split_stream_connections(100_000_000, 20_000_000, 16);
     assert_eq!(v16 + a16, 16);

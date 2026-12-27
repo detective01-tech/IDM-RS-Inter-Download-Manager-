@@ -51,16 +51,16 @@ fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{mpsc, Mutex, Notify};
 use tokio::task::JoinSet;
 use uuid::Uuid;
 
 const MIN_SEGMENT_SIZE: u64 = 256 * 1024;
-/// Per-worker RAM buffer flushed in one positional write (reduces syscalls ~16x while keeping progress fluid).
-const WRITE_BUF_CAP: usize = 128 * 1024;
+/// Per-worker RAM buffer flushed in one positional write (reduces syscalls ~8x while keeping progress fluid).
+const WRITE_BUF_CAP: usize = 64 * 1024;
 /// Minimum remaining bytes required to split an active segment (strictly >= 4 * WRITE_BUF_CAP
-/// so dynamic work-stealing can never overlap an in-flight worker buffer).
-const MIN_SPLIT_REMAINING: u64 = 512 * 1024;
+/// so dynamic work-stealing can never overlap an in-flight worker buffer and tail chunks stay fast).
+const MIN_SPLIT_REMAINING: u64 = 256 * 1024;
 /// Flush partial worker buffers at least this often so live progress bars advance smoothly (~13 Hz).
 const FLUSH_INTERVAL: Duration = Duration::from_millis(75);
 /// Max time to wait for a server to answer a segment request before retrying.
@@ -514,8 +514,18 @@ pub async fn run_download(
     cancel_flag: Arc<AtomicBool>,
     event_tx: mpsc::UnboundedSender<EngineEvent>,
 ) {
-    run_download_impl(task, settings, global_limiter, task_limiter, cancel_flag, event_tx, false)
-        .await;
+    run_download_impl(
+        task,
+        settings,
+        global_limiter,
+        task_limiter,
+        cancel_flag,
+        event_tx,
+        false,
+        None,
+        None,
+    )
+    .await;
 }
 
 /// Same as [`run_download`] but skips the extra metadata probe when size & Range support are
@@ -528,10 +538,49 @@ pub async fn run_download_prevalidated(
     cancel_flag: Arc<AtomicBool>,
     event_tx: mpsc::UnboundedSender<EngineEvent>,
 ) {
-    run_download_impl(task, settings, global_limiter, task_limiter, cancel_flag, event_tx, true)
-        .await;
+    run_download_impl(
+        task,
+        settings,
+        global_limiter,
+        task_limiter,
+        cancel_flag,
+        event_tx,
+        true,
+        None,
+        None,
+    )
+    .await;
 }
 
+/// Same as [`run_download_prevalidated`] with a live dynamic concurrency cap (`dynamic_cap`) and
+/// wakeup signal (`cap_notify`) so a finished sibling stream (e.g. Video at ~87%) immediately
+/// hands its freed connections over to Audio via dynamic work-stealing!
+#[allow(clippy::too_many_arguments)]
+pub async fn run_download_prevalidated_with_cap(
+    task: DownloadTask,
+    settings: AppSettings,
+    global_limiter: SpeedLimiter,
+    task_limiter: SpeedLimiter,
+    cancel_flag: Arc<AtomicBool>,
+    event_tx: mpsc::UnboundedSender<EngineEvent>,
+    dynamic_cap: Arc<AtomicUsize>,
+    cap_notify: Arc<Notify>,
+) {
+    run_download_impl(
+        task,
+        settings,
+        global_limiter,
+        task_limiter,
+        cancel_flag,
+        event_tx,
+        true,
+        Some(dynamic_cap),
+        Some(cap_notify),
+    )
+    .await;
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn run_download_impl(
     task: DownloadTask,
     settings: AppSettings,
@@ -540,6 +589,8 @@ async fn run_download_impl(
     cancel_flag: Arc<AtomicBool>,
     event_tx: mpsc::UnboundedSender<EngineEvent>,
     skip_probe: bool,
+    dynamic_cap_opt: Option<Arc<AtomicUsize>>,
+    cap_notify_opt: Option<Arc<Notify>>,
 ) {
     let task_id = task.id;
     let client = match build_client(&settings) {
@@ -778,7 +829,11 @@ async fn run_download_impl(
         }
     });
 
-    let effective_max_conns = Arc::new(AtomicUsize::new(max_conns.max(1)));
+    let dynamic_cap = dynamic_cap_opt
+        .unwrap_or_else(|| Arc::new(AtomicUsize::new(max_conns.max(1))));
+    let cap_notify = cap_notify_opt.unwrap_or_else(|| Arc::new(Notify::new()));
+    let initial_cap = dynamic_cap.load(Ordering::Relaxed).max(max_conns).max(1);
+    let effective_max_conns = Arc::new(AtomicUsize::new(initial_cap));
     let active_workers = Arc::new(AtomicUsize::new(0));
     let mut queued_segments: VecDeque<usize> = VecDeque::new();
     let mut join_set: JoinSet<Result<WorkerOutcome, String>> = JoinSet::new();
@@ -814,18 +869,132 @@ async fn run_download_impl(
     }
 
     let mut fatal_error: Option<String> = None;
+    let mut clean_completions: u32 = 0;
 
-    while let Some(res) = join_set.join_next().await {
-        match res {
-            Ok(Ok(WorkerOutcome::Done)) => {
+    loop {
+        if join_set.is_empty() {
+            break;
+        }
+        tokio::select! {
+            res = join_set.join_next() => {
+                let Some(res) = res else {
+                    break;
+                };
+                match res {
+                    Ok(Ok(WorkerOutcome::Done)) => {
+                        clean_completions = clean_completions.saturating_add(1);
+                        if !cancel_flag.load(Ordering::Relaxed) && fatal_error.is_none() {
+                            // Gradually recover concurrency after transient 429s once 2 segments succeed cleanly
+                            if clean_completions >= 2 {
+                                clean_completions = 0;
+                                let cap_limit = dynamic_cap.load(Ordering::Relaxed).max(1);
+                                let cur = effective_max_conns.load(Ordering::Relaxed);
+                                if cur < cap_limit {
+                                    effective_max_conns
+                                        .store((cur + 1).min(cap_limit), Ordering::Release);
+                                }
+                            }
+                            // First drain segments queued due to HTTP 429 rate limits before splitting further
+                            while join_set.len() < effective_max_conns.load(Ordering::Relaxed) {
+                                if let Some(next_idx) = queued_segments.pop_front() {
+                                    spawn_segment_worker(
+                                        &mut join_set,
+                                        next_idx,
+                                        Duration::from_millis(80),
+                                        client.clone(),
+                                        target_url.clone(),
+                                        req_headers.clone(),
+                                        if_range_token.clone(),
+                                        settings.retry_attempts,
+                                        global_limiter.clone(),
+                                        task_limiter.clone(),
+                                        cancel_flag.clone(),
+                                        shared.clone(),
+                                        file.clone(),
+                                        effective_max_conns.clone(),
+                                        active_workers.clone(),
+                                    );
+                                } else if let Some(idx) = shared.lock().await.try_split_largest() {
+                                    spawn_segment_worker(
+                                        &mut join_set,
+                                        idx,
+                                        Duration::from_millis(0),
+                                        client.clone(),
+                                        target_url.clone(),
+                                        req_headers.clone(),
+                                        if_range_token.clone(),
+                                        settings.retry_attempts,
+                                        global_limiter.clone(),
+                                        task_limiter.clone(),
+                                        cancel_flag.clone(),
+                                        shared.clone(),
+                                        file.clone(),
+                                        effective_max_conns.clone(),
+                                        active_workers.clone(),
+                                    );
+                                } else {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    Ok(Ok(WorkerOutcome::RateLimited(seg_idx))) => {
+                        clean_completions = 0;
+                        if !cancel_flag.load(Ordering::Relaxed) && fatal_error.is_none() {
+                            // Park segment in queue; healthy workers will finish and hand their slot over!
+                            queued_segments.push_back(seg_idx);
+                            if join_set.is_empty() {
+                                if let Some(next_idx) = queued_segments.pop_front() {
+                                    spawn_segment_worker(
+                                        &mut join_set,
+                                        next_idx,
+                                        Duration::from_millis(1200),
+                                        client.clone(),
+                                        target_url.clone(),
+                                        req_headers.clone(),
+                                        if_range_token.clone(),
+                                        settings.retry_attempts,
+                                        global_limiter.clone(),
+                                        task_limiter.clone(),
+                                        cancel_flag.clone(),
+                                        shared.clone(),
+                                        file.clone(),
+                                        effective_max_conns.clone(),
+                                        active_workers.clone(),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    Ok(Err(err)) => {
+                        if !cancel_flag.load(Ordering::Relaxed) {
+                            fatal_error = Some(err);
+                            cancel_flag.store(true, Ordering::Relaxed);
+                        }
+                    }
+                    Err(join_err) => {
+                        if !cancel_flag.load(Ordering::Relaxed) {
+                            fatal_error = Some(format!("Worker panicked: {join_err}"));
+                            cancel_flag.store(true, Ordering::Relaxed);
+                        }
+                    }
+                }
+            }
+            _ = cap_notify.notified() => {
+                // Sibling stream finished (e.g. Video completed at ~87%) — immediately claim its
+                // freed connections via dynamic work-stealing so speed never drops into KB/s!
                 if !cancel_flag.load(Ordering::Relaxed) && fatal_error.is_none() {
-                    // First drain segments queued due to HTTP 429 rate limits before splitting further
+                    let boosted = dynamic_cap.load(Ordering::Relaxed).max(1);
+                    let prev = effective_max_conns.load(Ordering::Relaxed);
+                    if boosted > prev {
+                        effective_max_conns.store(boosted, Ordering::Release);
+                    }
                     while join_set.len() < effective_max_conns.load(Ordering::Relaxed) {
                         if let Some(next_idx) = queued_segments.pop_front() {
                             spawn_segment_worker(
                                 &mut join_set,
                                 next_idx,
-                                Duration::from_millis(80),
+                                Duration::from_millis(20),
                                 client.clone(),
                                 target_url.clone(),
                                 req_headers.clone(),
@@ -861,45 +1030,6 @@ async fn run_download_impl(
                             break;
                         }
                     }
-                }
-            }
-            Ok(Ok(WorkerOutcome::RateLimited(seg_idx))) => {
-                if !cancel_flag.load(Ordering::Relaxed) && fatal_error.is_none() {
-                    // Park segment in queue; healthy workers will finish and hand their slot over!
-                    queued_segments.push_back(seg_idx);
-                    if join_set.is_empty() {
-                        if let Some(next_idx) = queued_segments.pop_front() {
-                            spawn_segment_worker(
-                                &mut join_set,
-                                next_idx,
-                                Duration::from_millis(1200),
-                                client.clone(),
-                                target_url.clone(),
-                                req_headers.clone(),
-                                if_range_token.clone(),
-                                settings.retry_attempts,
-                                global_limiter.clone(),
-                                task_limiter.clone(),
-                                cancel_flag.clone(),
-                                shared.clone(),
-                                file.clone(),
-                                effective_max_conns.clone(),
-                                active_workers.clone(),
-                            );
-                        }
-                    }
-                }
-            }
-            Ok(Err(err)) => {
-                if !cancel_flag.load(Ordering::Relaxed) {
-                    fatal_error = Some(err);
-                    cancel_flag.store(true, Ordering::Relaxed);
-                }
-            }
-            Err(join_err) => {
-                if !cancel_flag.load(Ordering::Relaxed) {
-                    fatal_error = Some(format!("Worker panicked: {join_err}"));
-                    cancel_flag.store(true, Ordering::Relaxed);
                 }
             }
         }
