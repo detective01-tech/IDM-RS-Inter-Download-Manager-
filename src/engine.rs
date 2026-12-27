@@ -311,6 +311,23 @@ pub fn choose_if_range_token(etag: Option<&str>, last_modified: Option<&str>) ->
         .map(str::to_string)
 }
 
+/// YouTube's `googlevideo.com` CDN serves the initial ~1–4 MiB of each Range request at full
+/// line speed, then aggressively throttles long-lived sockets (especially audio `itag 140` down
+/// to ~30 KB/sec). Capping each Range request window keeps transfers inside the fast burst!
+pub fn googlevideo_request_cap(url: &str, total_size: Option<u64>) -> Option<u64> {
+    let parsed = url::Url::parse(url).ok()?;
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    if host == "googlevideo.com" || host.ends_with(".googlevideo.com") {
+        if total_size.is_some_and(|s| s <= 64 * 1024 * 1024) {
+            Some(1024 * 1024)
+        } else {
+            Some(4 * 1024 * 1024)
+        }
+    } else {
+        None
+    }
+}
+
 /// Strictly verifies that completed segments cover `[0, total_size)` contiguously with zero gaps
 /// or overlaps before finalizing a file.
 pub fn verify_segments_cover(segments: &[SegmentState], total_size: u64) -> Result<(), String> {
@@ -465,7 +482,10 @@ impl SharedState {
         let mut best_idx: Option<usize> = None;
         let mut best_score: (u64, u64) = (0, 0);
         for (idx, seg) in self.segments.iter().enumerate() {
-            if !matches!(seg.status, SegmentStatus::Receiving | SegmentStatus::Connecting) {
+            if !matches!(
+                seg.status,
+                SegmentStatus::Receiving | SegmentStatus::Connecting | SegmentStatus::Pending
+            ) {
                 continue;
             }
             if let Some(rem) = seg.remaining() {
@@ -848,6 +868,8 @@ async fn run_download_impl(
             .collect()
     };
 
+    let chunk_cap = googlevideo_request_cap(&target_url, total_size);
+
     for (pos, seg_idx) in pending_indices.into_iter().enumerate() {
         spawn_segment_worker(
             &mut join_set,
@@ -857,6 +879,7 @@ async fn run_download_impl(
             target_url.clone(),
             req_headers.clone(),
             if_range_token.clone(),
+            chunk_cap,
             settings.retry_attempts,
             global_limiter.clone(),
             task_limiter.clone(),
@@ -866,6 +889,36 @@ async fn run_download_impl(
             effective_max_conns.clone(),
             active_workers.clone(),
         );
+    }
+
+    // Immediately fan out resumed tasks that had fewer segments than effective_max_conns
+    // (e.g. a saved 1-segment audio stream resumed with 8 connections!).
+    while !cancel_flag.load(Ordering::Relaxed)
+        && join_set.len() < effective_max_conns.load(Ordering::Relaxed)
+    {
+        if let Some(idx) = shared.lock().await.try_split_largest() {
+            let delay = Duration::from_millis((join_set.len() as u64) * 15);
+            spawn_segment_worker(
+                &mut join_set,
+                idx,
+                delay,
+                client.clone(),
+                target_url.clone(),
+                req_headers.clone(),
+                if_range_token.clone(),
+                chunk_cap,
+                settings.retry_attempts,
+                global_limiter.clone(),
+                task_limiter.clone(),
+                cancel_flag.clone(),
+                shared.clone(),
+                file.clone(),
+                effective_max_conns.clone(),
+                active_workers.clone(),
+            );
+        } else {
+            break;
+        }
     }
 
     let mut fatal_error: Option<String> = None;
@@ -905,6 +958,7 @@ async fn run_download_impl(
                                         target_url.clone(),
                                         req_headers.clone(),
                                         if_range_token.clone(),
+                                        chunk_cap,
                                         settings.retry_attempts,
                                         global_limiter.clone(),
                                         task_limiter.clone(),
@@ -923,6 +977,7 @@ async fn run_download_impl(
                                         target_url.clone(),
                                         req_headers.clone(),
                                         if_range_token.clone(),
+                                        chunk_cap,
                                         settings.retry_attempts,
                                         global_limiter.clone(),
                                         task_limiter.clone(),
@@ -953,6 +1008,7 @@ async fn run_download_impl(
                                         target_url.clone(),
                                         req_headers.clone(),
                                         if_range_token.clone(),
+                                        chunk_cap,
                                         settings.retry_attempts,
                                         global_limiter.clone(),
                                         task_limiter.clone(),
@@ -999,6 +1055,7 @@ async fn run_download_impl(
                                 target_url.clone(),
                                 req_headers.clone(),
                                 if_range_token.clone(),
+                                chunk_cap,
                                 settings.retry_attempts,
                                 global_limiter.clone(),
                                 task_limiter.clone(),
@@ -1017,6 +1074,7 @@ async fn run_download_impl(
                                 target_url.clone(),
                                 req_headers.clone(),
                                 if_range_token.clone(),
+                                chunk_cap,
                                 settings.retry_attempts,
                                 global_limiter.clone(),
                                 task_limiter.clone(),
@@ -1227,6 +1285,7 @@ fn spawn_segment_worker(
     url: String,
     req_headers: RequestHeaders,
     if_range_token: Option<String>,
+    chunk_cap: Option<u64>,
     retry_attempts: u32,
     global_limiter: SpeedLimiter,
     task_limiter: SpeedLimiter,
@@ -1245,6 +1304,9 @@ fn spawn_segment_worker(
         let max_retries = retry_attempts.max(1);
         let mut attempt = 0u32;
         let mut write_buf: Vec<u8> = Vec::with_capacity(WRITE_BUF_CAP);
+        let mut continuing_burst = false;
+        let mut peak_speed_bps: u64 = 0;
+        let mut consecutive_throttles: u32 = 0;
 
         loop {
             if cancel_flag.load(Ordering::Relaxed) {
@@ -1260,14 +1322,24 @@ fn spawn_segment_worker(
                     seg.speed_bps = 0;
                     return Ok(WorkerOutcome::Done);
                 }
-                seg.status = SegmentStatus::Connecting;
-                seg.speed_bps = 0;
+                if !continuing_burst {
+                    seg.status = SegmentStatus::Connecting;
+                    seg.speed_bps = 0;
+                }
                 (seg.current_offset(), seg.end, resumable && seg.end.is_some())
+            };
+            continuing_burst = false;
+
+            let req_end = match (target_end, chunk_cap) {
+                (Some(end), Some(cap)) if cap > 0 => {
+                    Some(end.min(start_offset.saturating_add(cap - 1)))
+                }
+                (end, _) => end,
             };
 
             let mut req = apply_request_headers(client.get(&url), &req_headers);
             if use_range {
-                if let Some(end) = target_end {
+                if let Some(end) = req_end {
                     req = req.header(RANGE, format!("bytes={start_offset}-{end}"));
                     if let Some(token) = if_range_token.as_deref() {
                         req = req.header(IF_RANGE, token);
@@ -1388,6 +1460,8 @@ fn spawn_segment_worker(
             let mut stream = resp.bytes_stream();
             let mut window_start = Instant::now();
             let mut window_bytes = 0u64;
+            let req_start = Instant::now();
+            let mut req_bytes = 0u64;
             let mut last_data = Instant::now();
             let mut last_flush = Instant::now();
             write_buf.clear();
@@ -1451,14 +1525,43 @@ fn spawn_segment_worker(
                             stream_err = Some("Connection stalled — reconnecting".to_string());
                             break;
                         }
-                        // Decay speed if stalled
+                        // Decay speed if stalled & escape YouTube 30 KB/sec long-socket throttle
                         let elapsed = window_start.elapsed().as_secs_f64();
                         if elapsed >= 0.75 {
                             let bps = (window_bytes as f64 / elapsed) as u64;
                             let mut g = shared.lock().await;
                             g.segments[seg_idx].speed_bps = bps;
+                            peak_speed_bps = peak_speed_bps.max(bps);
+                            drop(g);
                             window_start = Instant::now();
                             window_bytes = 0;
+
+                            if chunk_cap.is_some()
+                                && !global_limiter.is_enabled()
+                                && !task_limiter.is_enabled()
+                                && consecutive_throttles < 3
+                                && req_bytes >= 64 * 1024
+                                && req_start.elapsed() >= Duration::from_secs(3)
+                                && peak_speed_bps >= 120 * 1024
+                                && bps < 55 * 1024
+                            {
+                                let done = flush_worker_buf(
+                                    &mut write_buf,
+                                    seg_idx,
+                                    &file,
+                                    &shared,
+                                    &mut window_start,
+                                    &mut window_bytes,
+                                )
+                                .await?;
+                                if done {
+                                    return Ok(WorkerOutcome::Done);
+                                }
+                                consecutive_throttles += 1;
+                                continuing_burst = true;
+                                stream_err = None;
+                                break;
+                            }
                         }
                         continue;
                     }
@@ -1472,6 +1575,7 @@ fn spawn_segment_worker(
                         global_limiter.acquire(chunk.len()).await;
                         task_limiter.acquire(chunk.len()).await;
                         last_data = Instant::now();
+                        req_bytes = req_bytes.saturating_add(chunk.len() as u64);
                         if cancel_flag.load(Ordering::Relaxed) {
                             let _ = flush_worker_buf(
                                 &mut write_buf,
@@ -1487,6 +1591,7 @@ fn spawn_segment_worker(
 
                         // Feed chunk in <= WRITE_BUF_CAP slices so write_buf never exceeds WRITE_BUF_CAP
                         let mut slice = chunk.as_ref();
+                        let mut flushed_now = false;
                         while !slice.is_empty() {
                             let room = WRITE_BUF_CAP.saturating_sub(write_buf.len());
                             let take = room.min(slice.len());
@@ -1506,9 +1611,44 @@ fn spawn_segment_worker(
                                 )
                                 .await?;
                                 last_flush = Instant::now();
+                                flushed_now = true;
                                 if done {
                                     return Ok(WorkerOutcome::Done);
                                 }
+                            }
+                        }
+
+                        if flushed_now {
+                            let cur_spd = shared.lock().await.segments[seg_idx].speed_bps;
+                            peak_speed_bps = peak_speed_bps.max(cur_spd);
+                            if cur_spd >= 100 * 1024 {
+                                consecutive_throttles = 0;
+                            } else if chunk_cap.is_some()
+                                && !global_limiter.is_enabled()
+                                && !task_limiter.is_enabled()
+                                && consecutive_throttles < 3
+                                && req_bytes >= 64 * 1024
+                                && req_start.elapsed() >= Duration::from_secs(3)
+                                && peak_speed_bps >= 120 * 1024
+                                && cur_spd > 0
+                                && cur_spd < 55 * 1024
+                            {
+                                let done = flush_worker_buf(
+                                    &mut write_buf,
+                                    seg_idx,
+                                    &file,
+                                    &shared,
+                                    &mut window_start,
+                                    &mut window_bytes,
+                                )
+                                .await?;
+                                if done {
+                                    return Ok(WorkerOutcome::Done);
+                                }
+                                consecutive_throttles += 1;
+                                continuing_burst = true;
+                                stream_err = None;
+                                break;
                             }
                         }
                     }
@@ -1545,6 +1685,18 @@ fn spawn_segment_worker(
                             seg.status = SegmentStatus::Done;
                             seg.speed_bps = 0;
                             return Ok(WorkerOutcome::Done);
+                        }
+                        // Clean end of a capped googlevideo burst window: loop immediately for next burst!
+                        if let Some(sub_end) = req_end {
+                            if seg.current_offset() > sub_end {
+                                let burst_secs = req_start.elapsed().as_secs_f64();
+                                if burst_secs > 0.0 && (req_bytes as f64 / burst_secs) >= 100_000.0 {
+                                    consecutive_throttles = 0;
+                                }
+                                continuing_burst = true;
+                                stream_err = None;
+                                break;
+                            }
                         }
                         stream_err = Some("Connection closed early".to_string());
                         break;

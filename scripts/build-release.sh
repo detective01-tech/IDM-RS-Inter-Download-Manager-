@@ -310,6 +310,10 @@ fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
 fi
+if pgrep -x idm-rs >/dev/null 2>&1; then
+  echo "Note: An older IDM-RS process is still running in memory."
+  echo "      Close it (or run: pkill -x idm-rs) so the updated version starts cleanly."
+fi
 exit 0
 EOF
   chmod 755 "$DEB_DIR/DEBIAN/postinst"

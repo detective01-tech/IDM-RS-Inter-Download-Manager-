@@ -35,7 +35,6 @@ impl SpeedLimiter {
             .store(limit_kbps.saturating_mul(1024), Ordering::Relaxed);
     }
 
-    #[cfg(test)]
     pub fn is_enabled(&self) -> bool {
         self.enabled.load(Ordering::Relaxed)
     }

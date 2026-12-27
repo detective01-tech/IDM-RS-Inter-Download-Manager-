@@ -13,6 +13,7 @@ use crate::media::{
 };
 use crate::model::{
     AppSettings, Category, CompletionAction, DownloadStatus, DownloadTask, MediaFormat,
+    SegmentState, SegmentStatus,
 };
 use chrono::Local;
 use std::sync::atomic::AtomicBool;
@@ -954,4 +955,94 @@ fn parallel_stream_connection_allocation() {
     assert!(v16 >= 12 && a16 >= 2);
 
     assert_eq!(split_stream_connections(100, 20, 1), (1, 1));
+}
+
+#[tokio::test]
+async fn googlevideo_burst_cap_and_single_segment_resume_fanout() {
+    use crate::engine::googlevideo_request_cap;
+
+    assert_eq!(
+        googlevideo_request_cap("https://rr3---sn-abc.googlevideo.com/videoplayback?itag=140", Some(32_000_000)),
+        Some(1024 * 1024)
+    );
+    assert_eq!(
+        googlevideo_request_cap("https://rr3---sn-abc.googlevideo.com/videoplayback?itag=137", Some(180_000_000)),
+        Some(4 * 1024 * 1024)
+    );
+    assert_eq!(
+        googlevideo_request_cap("https://example.com/archive.zip", Some(32_000_000)),
+        None
+    );
+
+    // Resuming a saved 1-segment stream with max_connections=4 must fan out immediately across >= 4 segments!
+    let payload: Vec<u8> = (0..1_600_000usize).map(|i| ((i * 29 + 3) % 256) as u8).collect();
+    let url = spawn_mock_range_server(Arc::new(payload.clone()), true).await;
+    let tmp_dir = std::env::temp_dir().join(format!("idm_rs_fanout_{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&tmp_dir).unwrap();
+
+    let single_seg = vec![SegmentState {
+        id: 1,
+        start: 0,
+        end: Some(payload.len() as u64 - 1),
+        downloaded: 200_000,
+        speed_bps: 0,
+        status: SegmentStatus::Paused,
+    }];
+    let task = DownloadTask {
+        id: Uuid::new_v4(),
+        url,
+        file_name: "audio_resume.m4a".to_string(),
+        save_dir: tmp_dir.clone(),
+        category: Category::Music,
+        description: String::new(),
+        total_size: Some(payload.len() as u64),
+        downloaded: 200_000,
+        resumable: true,
+        status: DownloadStatus::Queued,
+        error_message: None,
+        last_try: Local::now(),
+        created_at: Local::now(),
+        max_connections: 4,
+        segments: single_seg,
+        mime_type: None,
+        etag: None,
+        last_modified: None,
+        referer: None,
+        cookies: None,
+        user_agent: None,
+        media_format: None,
+        auth_user: None,
+        auth_password: None,
+        per_task_limit_enabled: false,
+        per_task_limit_kbps: 512,
+        on_complete: CompletionAction::Nothing,
+        show_progress_window: false,
+        speed_bps: 0,
+        status_detail: String::new(),
+    };
+    let mut partial = vec![0u8; payload.len()];
+    partial[..200_000].copy_from_slice(&payload[..200_000]);
+    std::fs::write(task.part_path(), &partial).unwrap();
+
+    let final_path = task.final_path();
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    run_download(
+        task,
+        AppSettings::default(),
+        SpeedLimiter::new(false, 1024),
+        SpeedLimiter::new(false, 1024),
+        Arc::new(AtomicBool::new(false)),
+        tx,
+    )
+    .await;
+
+    let mut final_segs = 0usize;
+    while let Ok(ev) = rx.try_recv() {
+        if let EngineEvent::Completed(snap) = ev {
+            final_segs = snap.segments.len();
+        }
+    }
+    assert!(final_segs >= 4, "Expected startup fan-out to >= 4 segments, got {final_segs}");
+    assert_eq!(std::fs::read(&final_path).unwrap(), payload);
+    let _ = std::fs::remove_dir_all(&tmp_dir);
 }
