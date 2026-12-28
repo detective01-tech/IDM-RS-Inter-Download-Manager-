@@ -1046,3 +1046,61 @@ async fn googlevideo_burst_cap_and_single_segment_resume_fanout() {
     assert_eq!(std::fs::read(&final_path).unwrap(), payload);
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn windows_extension_path_avoids_downloads_and_syncs_permanently() {
+    use crate::browser_setup::{
+        is_permanent_windows_ext_dir, is_volatile_dir, sync_extension_to_dir,
+    };
+    use std::path::Path;
+
+    let local_app = Path::new(r"C:\Users\Alice\AppData\Local");
+    assert!(is_volatile_dir(Path::new(r"C:\Users\Alice\Downloads\idm-rs\extension")));
+    assert!(is_volatile_dir(Path::new(r"C:\Users\Alice\Desktop\idm-rs\extension")));
+    assert!(is_volatile_dir(Path::new("/home/alice/Downloads/idm-rs/extension")));
+    assert!(!is_volatile_dir(Path::new(
+        r"C:\Users\Alice\AppData\Local\Programs\IDM-RS\extension"
+    )));
+
+    // Installed inside permanent C: software folder -> keep directly
+    assert!(is_permanent_windows_ext_dir(
+        Path::new(r"C:\Users\Alice\AppData\Local\Programs\IDM-RS\extension"),
+        Some(local_app),
+    ));
+    // Extracted into Downloads or a separate D: drive -> must mirror to permanent C: AppData
+    assert!(!is_permanent_windows_ext_dir(
+        Path::new(r"C:\Users\Alice\Downloads\idm-rs-0.9.8-windows-x64\extension"),
+        Some(local_app),
+    ));
+    assert!(!is_permanent_windows_ext_dir(
+        Path::new(r"D:\net downloader manager\IDM-RS\extension"),
+        Some(local_app),
+    ));
+
+    let tmp_root = std::env::temp_dir().join(format!("idm_rs_ext_sync_{}", Uuid::new_v4()));
+    let src = tmp_root.join("Downloads").join("extension");
+    let dst = tmp_root.join("AppData").join("idm-rs").join("extension");
+    std::fs::create_dir_all(src.join("icons")).unwrap();
+    std::fs::write(src.join("manifest.json"), r#"{"version":"0.9.8"}"#).unwrap();
+    std::fs::write(src.join("icons").join("icon.png"), b"png").unwrap();
+
+    let synced = sync_extension_to_dir(&src, &dst).expect("sync should succeed");
+    assert_eq!(synced, dst);
+    assert_eq!(
+        std::fs::read_to_string(dst.join("manifest.json")).unwrap(),
+        r#"{"version":"0.9.8"}"#
+    );
+    assert_eq!(
+        std::fs::read(dst.join("icons").join("icon.png")).unwrap(),
+        b"png"
+    );
+
+    // Updating manifest.json in source re-syncs automatically
+    std::fs::write(src.join("manifest.json"), r#"{"version":"0.9.9"}"#).unwrap();
+    sync_extension_to_dir(&src, &dst).expect("re-sync should succeed");
+    assert_eq!(
+        std::fs::read_to_string(dst.join("manifest.json")).unwrap(),
+        r#"{"version":"0.9.9"}"#
+    );
+    let _ = std::fs::remove_dir_all(&tmp_root);
+}

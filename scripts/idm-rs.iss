@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "0.9.7"
+  #define MyAppVersion "0.9.8"
 #endif
 
 [Setup]
@@ -15,6 +15,9 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
+CloseApplicationsFilter=idm-rs.exe,idm-rs-host.exe
+RestartApplications=no
 OutputDir=..\dist
 OutputBaseFilename=IDM-RS-{#MyAppVersion}-Setup-x64
 SetupIconFile=..\assets\idm-rs.ico
@@ -38,7 +41,6 @@ Source: "..\extension\*"; DestDir: "{app}\extension"; Flags: ignoreversion recur
 Source: "..\scripts\setup-browser.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dist\.win-staging\com.idmrs.host.firefox.json"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Internet Download Manager (IDM-RS)"; Filename: "{app}\idm-rs.exe"; IconFilename: "{app}\idm-rs.ico"
@@ -51,3 +53,26 @@ Root: HKCU; Subkey: "SOFTWARE\Mozilla\NativeMessagingHosts\com.idmrs.host"; Valu
 
 [Run]
 Filename: "{app}\idm-rs.exe"; Description: "Launch IDM-RS now"; Flags: nowait postinstall skipifsilent
+
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  HostPath, EscapedHost, JsonText, OutPath: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    HostPath := ExpandConstant('{app}\idm-rs-host.exe');
+    EscapedHost := HostPath;
+    StringChangeEx(EscapedHost, '\', '\\', True);
+    JsonText :=
+      '{' + #13#10 +
+      '  "name": "com.idmrs.host",' + #13#10 +
+      '  "description": "IDM-RS Native Messaging Host",' + #13#10 +
+      '  "path": "' + EscapedHost + '",' + #13#10 +
+      '  "type": "stdio",' + #13#10 +
+      '  "allowed_extensions": ["idm-rs@local"]' + #13#10 +
+      '}' + #13#10;
+    OutPath := ExpandConstant('{app}\com.idmrs.host.firefox.json');
+    SaveStringToFile(OutPath, JsonText, False);
+  end;
+end;

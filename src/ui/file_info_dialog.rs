@@ -291,8 +291,8 @@ impl FileInfoDialog {
                     egui::Frame::new()
                         .fill(theme::TITLEBAR_BG)
                         .corner_radius(egui::CornerRadius {
-                            nw: if as_root_window { 11 } else { 9 },
-                            ne: if as_root_window { 11 } else { 9 },
+                            nw: if as_root_window { theme::OUTER_TITLE_RADIUS } else { 9 },
+                            ne: if as_root_window { theme::OUTER_TITLE_RADIUS } else { 9 },
                             sw: 0,
                             se: 0,
                         })
@@ -526,7 +526,7 @@ impl FileInfoDialog {
                 .frame(
                     egui::Frame::new()
                         .fill(theme::WINDOW_BG)
-                        .corner_radius(egui::CornerRadius::same(12))
+                        .corner_radius(egui::CornerRadius::same(theme::OUTER_WINDOW_RADIUS))
                         .stroke(egui::Stroke::new(1.0_f32, theme::BORDER_DARK))
                         .inner_margin(egui::Margin::same(1)),
                 )

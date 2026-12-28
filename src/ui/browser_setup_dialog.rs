@@ -17,6 +17,8 @@ pub struct BrowserSetupDialog {
     host_registered: bool,
     cached_tools: (bool, bool),
     status_msg: Option<(bool, String)>,
+    connecting: bool,
+    connect_rx: Option<mpsc::UnboundedReceiver<Result<String, String>>>,
     updating_ytdlp: bool,
     update_rx: Option<mpsc::UnboundedReceiver<Result<String, String>>>,
 }
@@ -30,6 +32,8 @@ impl Default for BrowserSetupDialog {
             host_registered: false,
             cached_tools: (false, false),
             status_msg: None,
+            connecting: false,
+            connect_rx: None,
             updating_ytdlp: false,
             update_rx: None,
         }
@@ -50,12 +54,35 @@ impl BrowserSetupDialog {
         self.open = true;
     }
 
+    pub fn is_busy(&self) -> bool {
+        self.connecting || self.updating_ytdlp
+    }
+
     pub fn render(
         &mut self,
         ctx: &egui::Context,
         rt: &Arc<tokio::runtime::Runtime>,
         settings: &AppSettings,
     ) -> Option<BrowserSetupEvent> {
+        let mut event = None;
+
+        if let Some(rx) = self.connect_rx.as_mut() {
+            if let Ok(res) = rx.try_recv() {
+                self.connecting = false;
+                self.connect_rx = None;
+                match res {
+                    Ok(msg) => {
+                        self.host_registered = true;
+                        self.status_msg = Some((true, msg.clone()));
+                        event = Some(BrowserSetupEvent::Connected(msg));
+                    }
+                    Err(err) => {
+                        self.status_msg = Some((false, err));
+                    }
+                }
+            }
+        }
+
         if let Some(rx) = self.update_rx.as_mut() {
             if let Ok(res) = rx.try_recv() {
                 self.updating_ytdlp = false;
@@ -69,23 +96,31 @@ impl BrowserSetupDialog {
         }
 
         if !self.open {
-            return None;
+            return event;
         }
 
         if self.ext_dir.is_none() {
             self.ext_dir = detect_extension_dir();
         }
 
-        let mut event = None;
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.open = false;
+            return Some(BrowserSetupEvent::Dismissed {
+                dont_ask_again: false,
+            });
+        }
+
         let mut keep_open = self.open;
 
         egui::Window::new("Connect Browser Extension (Manual Setup)")
             .id(egui::Id::new("browser_setup_modal"))
+            .order(egui::Order::Foreground)
             .open(&mut keep_open)
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-            .fixed_size(Vec2::new(540.0, 390.0))
+            .default_width(530.0)
+            .auto_sized()
             .frame(
                 egui::Frame::window(&ctx.style())
                     .fill(theme::WINDOW_BG)
@@ -188,17 +223,24 @@ impl BrowserSetupDialog {
                                     .hint_text("e.g. ihgpmdkgphldoeidlapiahkagiaflbkj")
                                     .font(egui::FontId::monospace(11.4)),
                             );
-                            if ui.button("Connect Browser").clicked() {
-                                match register_browser_extension(&self.ext_id_input) {
-                                    Ok(msg) => {
-                                        self.host_registered = true;
-                                        self.status_msg = Some((true, msg.clone()));
-                                        event = Some(BrowserSetupEvent::Connected(msg));
-                                    }
-                                    Err(err) => {
-                                        self.status_msg = Some((false, err));
-                                    }
-                                }
+                            let connect_label = if self.connecting {
+                                "Connecting..."
+                            } else {
+                                "Connect Browser"
+                            };
+                            if ui
+                                .add_enabled(!self.connecting, egui::Button::new(connect_label))
+                                .clicked()
+                            {
+                                let raw_id = self.ext_id_input.clone();
+                                let (tx, rx) = mpsc::unbounded_channel();
+                                self.connecting = true;
+                                self.connect_rx = Some(rx);
+                                self.status_msg =
+                                    Some((true, "Registering browser native messaging host...".to_string()));
+                                rt.spawn_blocking(move || {
+                                    let _ = tx.send(register_browser_extension(&raw_id));
+                                });
                             }
                         });
                     });

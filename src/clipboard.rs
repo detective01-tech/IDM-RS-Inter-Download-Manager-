@@ -1,47 +1,61 @@
 use crate::classify::url_matches_capture_extensions;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
-/// Non-blocking Wayland/X11 clipboard monitor.
-/// Reads clipboard text on a background thread so `arboard` IPC never stalls the UI cursor!
+/// Non-blocking clipboard monitor.
+/// Reads clipboard text on a background thread only when monitoring is enabled so
+/// OS clipboard IPC / Win32 `OpenClipboard` never fights UI copy actions or stalls startup!
 pub struct ClipboardMonitor {
     rx: mpsc::Receiver<String>,
+    active: Arc<AtomicBool>,
     last_seen: String,
 }
 
 impl Default for ClipboardMonitor {
     fn default() -> Self {
         let (tx, rx) = mpsc::channel();
+        let active = Arc::new(AtomicBool::new(false));
+        let active_bg = active.clone();
         let initial = std::thread::Builder::new()
             .name("idm-rs-clipboard".to_string())
             .spawn(move || {
-                let mut cb = arboard::Clipboard::new().ok();
-                let mut prev = cb
-                    .as_mut()
-                    .and_then(|c| c.get_text().ok())
-                    .unwrap_or_default();
-                if !prev.is_empty() {
-                    let _ = tx.send(prev.clone());
-                }
+                // Let the window & Win32 COM/OLE finish initializing before touching clipboard.
+                std::thread::sleep(Duration::from_millis(1500));
+                let mut cb: Option<arboard::Clipboard> = None;
+                let mut prev = String::new();
                 loop {
-                    std::thread::sleep(Duration::from_millis(800));
-                    let Some(clipboard) = cb.as_mut() else {
-                        cb = arboard::Clipboard::new().ok();
+                    if !active_bg.load(Ordering::Relaxed) {
+                        std::thread::sleep(Duration::from_millis(1200));
                         continue;
-                    };
-                    if let Ok(text) = clipboard.get_text() {
-                        if text != prev {
-                            prev = text.clone();
-                            if tx.send(text).is_err() {
-                                break;
+                    }
+                    if cb.is_none() {
+                        cb = arboard::Clipboard::new().ok();
+                        if let Some(c) = cb.as_mut() {
+                            if let Ok(text) = c.get_text() {
+                                prev = text.clone();
+                                if !prev.is_empty() && tx.send(prev.clone()).is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                    } else if let Some(clipboard) = cb.as_mut() {
+                        if let Ok(text) = clipboard.get_text() {
+                            if text != prev {
+                                prev = text.clone();
+                                if tx.send(text).is_err() {
+                                    break;
+                                }
                             }
                         }
                     }
+                    std::thread::sleep(Duration::from_millis(1200));
                 }
             });
         let _ = initial;
         Self {
             rx,
+            active,
             last_seen: String::new(),
         }
     }
@@ -58,6 +72,7 @@ impl ClipboardMonitor {
 
     /// Checks clipboard non-blockingly; returns a newly copied matching download URL if found.
     pub fn poll(&mut self, enabled: bool, extensions: &[String]) -> Option<String> {
+        self.active.store(enabled, Ordering::Relaxed);
         let Some(raw) = self.drain() else {
             return None;
         };

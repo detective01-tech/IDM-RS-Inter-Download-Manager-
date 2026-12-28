@@ -151,9 +151,9 @@ impl IdmApp {
             640.0, 380.0,
         )));
         ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(
-            1100.0, 620.0,
+            980.0, 580.0,
         )));
-        self.last_viewport_size = Some(Vec2::new(1100.0, 620.0));
+        self.last_viewport_size = Some(Vec2::new(980.0, 580.0));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         ctx.request_repaint();
     }
@@ -609,8 +609,8 @@ impl IdmApp {
                 egui::Frame::new()
                     .fill(theme::TITLEBAR_BG)
                     .corner_radius(egui::CornerRadius {
-                        nw: if is_max { 0 } else { 12 },
-                        ne: if is_max { 0 } else { 12 },
+                        nw: if is_max { 0 } else { theme::OUTER_WINDOW_RADIUS },
+                        ne: if is_max { 0 } else { theme::OUTER_WINDOW_RADIUS },
                         sw: 0,
                         se: 0,
                     })
@@ -1788,8 +1788,8 @@ impl IdmApp {
                     .corner_radius(egui::CornerRadius {
                         nw: 0,
                         ne: 0,
-                        sw: if is_max { 0 } else { 12 },
-                        se: if is_max { 0 } else { 12 },
+                        sw: if is_max { 0 } else { theme::OUTER_WINDOW_RADIUS },
+                        se: if is_max { 0 } else { theme::OUTER_WINDOW_RADIUS },
                     })
                     .inner_margin(Margin {
                         left: 12,
@@ -2421,7 +2421,7 @@ impl eframe::App for IdmApp {
                 })
                 .with_app_id("idm-rs-popup")
                 .with_decorations(false)
-                .with_transparent(true)
+                .with_transparent(!cfg!(windows))
                 .with_resizable(true)
                 .with_min_inner_size([320.0, 200.0])
                 .with_inner_size([536.0, init_h]);
@@ -2463,7 +2463,7 @@ impl eframe::App for IdmApp {
                 .with_title("Duplicate download link detected")
                 .with_app_id("idm-rs-popup")
                 .with_decorations(false)
-                .with_transparent(true)
+                .with_transparent(!cfg!(windows))
                 .with_resizable(true)
                 .with_min_inner_size([380.0, 200.0])
                 .with_inner_size([DUP_DIALOG_W, init_h]);
@@ -2667,7 +2667,7 @@ impl eframe::App for IdmApp {
                     .with_title(&task.file_name)
                     .with_app_id("idm-rs-popup")
                     .with_decorations(false)
-                    .with_transparent(true)
+                    .with_transparent(!cfg!(windows))
                     .with_resizable(true)
                     .with_min_inner_size([320.0, 200.0])
                     .with_inner_size([536.0, init_h]);
@@ -2749,7 +2749,7 @@ impl eframe::App for IdmApp {
                 .with_title("Download complete")
                 .with_app_id("idm-rs-popup")
                 .with_decorations(false)
-                .with_transparent(true)
+                .with_transparent(!cfg!(windows))
                 .with_resizable(true)
                 .with_min_inner_size([320.0, 40.0])
                 .with_inner_size([target_w, init_h]);
@@ -2830,15 +2830,22 @@ impl eframe::App for IdmApp {
         self.render_window_resize_handles(ctx);
 
         // Smooth, low-CPU repaint pacing across multiple open progress windows
-        if self.manager.has_active() || self.file_info_dialog.probing {
+        if self.manager.has_active() || self.file_info_dialog.probing || self.browser_setup_dialog.is_busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(65));
         } else {
-            ctx.request_repaint_after(std::time::Duration::from_millis(450));
+            ctx.request_repaint_after(std::time::Duration::from_millis(1000));
         }
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        [0.0, 0.0, 0.0, 0.0]
+        #[cfg(windows)]
+        {
+            theme::WINDOW_BG.to_normalized_gamma_f32()
+        }
+        #[cfg(not(windows))]
+        {
+            [0.0, 0.0, 0.0, 0.0]
+        }
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {

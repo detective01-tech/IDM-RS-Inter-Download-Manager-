@@ -56,16 +56,7 @@ if ($BundleMedia) {
     Write-Host "  Bundled tools ready in dist\.win-staging\bin\"
 }
 
-# Default Firefox manifest pointing at Inno Setup's {localappdata}\Programs\IDM-RS path
-$DefaultInstallHost = Join-Path $env:LOCALAPPDATA "Programs\IDM-RS\idm-rs-host.exe"
-$FfManifest = [ordered]@{
-    name               = "com.idmrs.host"
-    description        = "IDM-RS Native Messaging Host"
-    path               = $DefaultInstallHost
-    type               = "stdio"
-    allowed_extensions = @("idm-rs@local")
-} | ConvertTo-Json -Depth 4
-[System.IO.File]::WriteAllText((Join-Path $StagingDir "com.idmrs.host.firefox.json"), $FfManifest, [System.Text.UTF8Encoding]::new($false))
+# Inno Setup writes com.idmrs.host.firefox.json dynamically using the user's actual {app} path.
 
 # 1. Portable Release ZIP
 $PortName = "idm-rs-$Version-windows-x64"

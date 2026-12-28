@@ -289,7 +289,7 @@ pub fn render_duplicate_dialog(
         .frame(
             egui::Frame::new()
                 .fill(theme::WINDOW_BG)
-                .corner_radius(egui::CornerRadius::same(12))
+                .corner_radius(egui::CornerRadius::same(theme::OUTER_WINDOW_RADIUS))
                 .stroke(Stroke::new(1.0_f32, theme::BORDER_DARK))
                 .inner_margin(Margin::same(1)),
         )
@@ -300,7 +300,12 @@ pub fn render_duplicate_dialog(
                 // Draggable rounded header
                 egui::Frame::new()
                     .fill(theme::TITLEBAR_BG)
-                    .corner_radius(egui::CornerRadius { nw: 11, ne: 11, sw: 0, se: 0 })
+                    .corner_radius(egui::CornerRadius {
+                        nw: theme::OUTER_TITLE_RADIUS,
+                        ne: theme::OUTER_TITLE_RADIUS,
+                        sw: 0,
+                        se: 0,
+                    })
                     .inner_margin(Margin::symmetric(12, 6))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {

@@ -19,6 +19,16 @@ $DataDir = Join-Path $env:LOCALAPPDATA "idm-rs"
 $BinDir = Join-Path $DataDir "bin"
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
 
+# If running from Downloads/Temp/Desktop or a non-system drive, mirror extension to permanent C: AppData
+$SysDrive = $env:LOCALAPPDATA.Substring(0, 2).ToLower()
+$IsVolatile = ($ExtDir -match '(?i)\\(downloads|download|temp|tmp|desktop)(\\|$)') -or ($ExtDir.Substring(0, 2).ToLower() -ne $SysDrive)
+if ($IsVolatile -and (Test-Path (Join-Path $ExtDir "manifest.json"))) {
+    $PermExtDir = Join-Path $DataDir "extension"
+    New-Item -ItemType Directory -Force -Path $PermExtDir | Out-Null
+    Copy-Item -Recurse -Force (Join-Path $ExtDir "*") $PermExtDir
+    $ExtDir = $PermExtDir
+}
+
 # Download/update latest official yt-dlp.exe (avoids YouTube HTTP 403 errors)
 $YtDlpPath = Join-Path $BinDir "yt-dlp.exe"
 Write-Host "Checking/updating latest yt-dlp.exe in $YtDlpPath ..."

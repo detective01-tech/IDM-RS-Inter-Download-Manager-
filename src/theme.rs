@@ -2,6 +2,10 @@ use eframe::egui::{self, Color32, CornerRadius, Margin, Rect, Stroke, Style, Vis
 
 // Modern Fluent-Classic IDM palette (soft rounded cards, airy spacing, crisp colorful accents)
 pub const WINDOW_BG: Color32 = Color32::from_rgb(242, 245, 250);
+/// Outer OS-window corner radius: `12` on Linux (transparent Wayland/X11 frame) and `0` on Windows
+/// (hardware-accelerated opaque swapchain — prevents DWM layered-window lag & "Not Responding" freezes).
+pub const OUTER_WINDOW_RADIUS: u8 = if cfg!(windows) { 0 } else { 12 };
+pub const OUTER_TITLE_RADIUS: u8 = if cfg!(windows) { 0 } else { 11 };
 pub const TITLEBAR_BG: Color32 = Color32::from_rgb(232, 238, 246);
 pub const TOOLBAR_TOP: Color32 = Color32::from_rgb(255, 255, 255);
 pub const TOOLBAR_BOTTOM: Color32 = Color32::from_rgb(249, 251, 254);

@@ -1,7 +1,7 @@
 use crate::engine::build_client;
 use crate::model::AppSettings;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -82,34 +82,162 @@ pub fn is_browser_host_registered() -> bool {
     }
 }
 
-/// Finds the unpacked browser extension folder regardless of how IDM-RS was installed.
+/// Returns true if a path lives in a volatile user folder (`Downloads`, `Temp`, `Desktop`)
+/// where deleting temporary files would break an unpacked Chrome/Edge/Brave extension.
+pub fn is_volatile_dir(path: &Path) -> bool {
+    path.to_string_lossy()
+        .split(['/', '\\'])
+        .any(|seg| {
+            matches!(
+                seg.to_ascii_lowercase().as_str(),
+                "downloads" | "download" | "temp" | "tmp" | "desktop"
+            )
+        })
+}
+
+/// Extracts an ASCII Windows drive letter (`'c'`, `'d'`, ...) from a path string if present.
+#[cfg(any(windows, test))]
+fn windows_drive_letter(path: &Path) -> Option<char> {
+    let s = path.to_string_lossy();
+    let trimmed = s.strip_prefix(r"\\?\").unwrap_or(&s);
+    let mut chars = trimmed.chars();
+    let drive = chars.next()?;
+    let colon = chars.next()?;
+    if drive.is_ascii_alphabetic() && colon == ':' {
+        Some(drive.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+/// On Windows, returns true only when `ext_dir` is already inside a permanent software folder on
+/// the system drive (e.g. `C:\Users\<user>\AppData\Local\Programs\IDM-RS\extension`) rather than
+/// `Downloads`, `Temp`, `Desktop`, or a separate drive that the user may clean up or unplug.
+#[cfg(any(windows, test))]
+pub fn is_permanent_windows_ext_dir(ext_dir: &Path, local_app_data: Option<&Path>) -> bool {
+    if is_volatile_dir(ext_dir) {
+        return false;
+    }
+    if let (Some(app_drive), Some(ext_drive)) = (
+        local_app_data.and_then(windows_drive_letter),
+        windows_drive_letter(ext_dir),
+    ) {
+        if ext_drive != app_drive {
+            return false;
+        }
+    }
+    true
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_recursive(&from, &to)?;
+        } else if ty.is_file() {
+            fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
+}
+
+/// Mirrors `src` into a permanent user app-data folder (`%LOCALAPPDATA%\idm-rs\extension` on
+/// Windows, `~/.local/share/idm-rs/extension` on Linux) whenever `manifest.json` is missing or
+/// updated, so Chrome/Brave/Edge never loses the extension if the user cleans up `Downloads`.
+pub fn sync_extension_to_dir(src: &Path, dst: &Path) -> Option<PathBuf> {
+    let src_manifest = fs::read(src.join("manifest.json")).ok()?;
+    let dst_manifest = fs::read(dst.join("manifest.json")).ok();
+    let needs_copy = dst_manifest.as_deref() != Some(src_manifest.as_slice());
+    if needs_copy && copy_dir_recursive(src, dst).is_err() {
+        return None;
+    }
+    dst.join("manifest.json")
+        .is_file()
+        .then(|| dst.to_path_buf())
+}
+
+/// Finds the unpacked browser extension folder from a permanent software location
+/// (on Windows, always on the system `C:` drive — never inside `Downloads` or `Temp`).
 pub fn detect_extension_dir() -> Option<PathBuf> {
+    let mut source_ext: Option<PathBuf> = None;
+
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             // Portable Windows ZIP, Inno Setup {app}\extension, or unpacked Linux tarball
             let direct = dir.join("extension");
             if direct.join("manifest.json").is_file() {
-                return Some(direct);
+                source_ext = Some(direct);
             }
             // /usr/bin/idm-rs -> /usr/share/idm-rs/extension  OR  ~/.local/bin -> ~/.local/share/idm-rs/extension
-            if let Some(parent) = dir.parent() {
-                let share = parent.join("share").join("idm-rs").join("extension");
-                if share.join("manifest.json").is_file() {
-                    return Some(share);
+            if source_ext.is_none() {
+                if let Some(parent) = dir.parent() {
+                    let share = parent.join("share").join("idm-rs").join("extension");
+                    if share.join("manifest.json").is_file() {
+                        source_ext = Some(share);
+                    }
                 }
             }
         }
     }
 
-    if let Some(data_dir) = dirs::data_local_dir() {
-        let local = data_dir.join("idm-rs").join("extension");
-        if local.join("manifest.json").is_file() {
-            return Some(local);
+    #[cfg(windows)]
+    {
+        let local_app_data = dirs::data_local_dir();
+        if let Some(base) = local_app_data.as_deref() {
+            // 1. If the user ran IDM-RS from a permanent C: software folder (e.g.
+            //    C:\Users\<user>\AppData\Local\Programs\IDM-RS\extension), return it directly.
+            if let Some(src) = source_ext.as_deref() {
+                if is_permanent_windows_ext_dir(src, Some(base)) {
+                    return Some(src.to_path_buf());
+                }
+            }
+            // 2. If IDM-RS is installed in the standard C: software folder, prefer that folder.
+            let std_installed = base.join("Programs").join("IDM-RS").join("extension");
+            if std_installed.join("manifest.json").is_file() {
+                return Some(std_installed);
+            }
+            // 3. Running from Downloads / Temp / Desktop or another drive: mirror to permanent
+            //    C:\Users\<user>\AppData\Local\idm-rs\extension so deleting Downloads never breaks Chrome.
+            let permanent_dst = base.join("idm-rs").join("extension");
+            if let Some(src) = source_ext.as_deref() {
+                if let Some(synced) = sync_extension_to_dir(src, &permanent_dst) {
+                    return Some(synced);
+                }
+            }
+            if permanent_dst.join("manifest.json").is_file() {
+                return Some(permanent_dst);
+            }
+        }
+        if let Some(src) = source_ext {
+            return Some(src);
         }
     }
 
     #[cfg(not(windows))]
     {
+        if let Some(src) = source_ext {
+            if is_volatile_dir(&src) {
+                if let Some(data_dir) = dirs::data_local_dir() {
+                    let permanent_dst = data_dir.join("idm-rs").join("extension");
+                    if let Some(synced) = sync_extension_to_dir(&src, &permanent_dst) {
+                        return Some(synced);
+                    }
+                }
+            }
+            return Some(src);
+        }
+
+        if let Some(data_dir) = dirs::data_local_dir() {
+            let local = data_dir.join("idm-rs").join("extension");
+            if local.join("manifest.json").is_file() {
+                return Some(local);
+            }
+        }
+
         let sys = PathBuf::from("/usr/share/idm-rs/extension");
         if sys.join("manifest.json").is_file() {
             return Some(sys);

@@ -111,7 +111,7 @@ fn main() -> eframe::Result<()> {
     let manager = DownloadManager::new(rt);
     let main_visible = !cli.start_hidden;
     let init_size = if main_visible {
-        [1100.0, 620.0]
+        [980.0, 580.0]
     } else {
         [536.0, 400.0]
     };
@@ -121,7 +121,9 @@ fn main() -> eframe::Result<()> {
         [320.0, 44.0]
     };
     let options = eframe::NativeOptions {
-        vsync: false,
+        // VSync OFF on Linux Wayland prevents multi-viewport eglSwapBuffers deadlocks;
+        // VSync ON + opaque swapchain on Windows avoids DWM layered-window GPU lag & freezes.
+        vsync: cfg!(windows),
         viewport: egui::ViewportBuilder::default()
             .with_title("Internet Download Manager (IDM-RS)")
             .with_app_id("idm-rs")
@@ -131,7 +133,7 @@ fn main() -> eframe::Result<()> {
                 height: icons::APP_LOGO_SIZE as u32,
             }))
             .with_decorations(false)
-            .with_transparent(true)
+            .with_transparent(!cfg!(windows))
             .with_resizable(true)
             .with_inner_size(init_size)
             .with_min_inner_size(min_size),
