@@ -1,22 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://idm-rs.com/</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://idm-rs.com/images/home.png</image:loc>
+      <image:title>IDM-RS Main Downloads Window for Linux and Windows</image:title>
+      <image:caption>Classic Internet Download Manager interface rebuilt in pure Rust with category sidebar, toolbar, and multi-select table.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://idm-rs.com/images/progress-expanded.png</image:loc>
+      <image:title>IDM-RS Multi-Segment Download Progress Window</image:title>
+      <image:caption>Up to 32 parallel HTTP/1.1 connections with dynamic ETA work-stealing and live per-connection speed.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://idm-rs.com/images/progress-compact.png</image:loc>
+      <image:title>IDM-RS Compact Download Progress Popup</image:title>
+      <image:caption>Minimal clutter-free download progress bar window.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://idm-rs.com/images/browser-overlay.png</image:loc>
+      <image:title>IDM-RS Browser Extension Floating Video Download Menu</image:title>
+      <image:caption>One-click 4K, 2K, 1080p, 720p MP4 and MP3 320k video quality selector in Chrome, Brave, Edge, and Firefox.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://idm-rs.com/images/video-info-popup.png</image:loc>
+      <image:title>IDM-RS Download Video and Audio Info Popup</image:title>
+      <image:caption>Standalone download confirmation popup with remembered category paths.</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://idm-rs.com/images/scheduler.jpg</image:loc>
+      <image:title>IDM-RS Queue Scheduler Dialog</image:title>
+      <image:caption>Automated download queues, weekday schedules, retries, and completion actions.</image:caption>
+    </image:image>
   </url>
   <url>
     <loc>https://idm-rs.com/privacy.html</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://idm-rs.com/terms.html</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://idm-rs.com/contact.html</loc>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>

@@ -3,53 +3,119 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#145da0" />
-  <title>IDM-RS — Official Website | Free Open-Source Download Manager for Linux &amp; Windows</title>
-  <meta name="description" content="Official website of IDM-RS: a fast, free, open-source Internet Download Manager (IDM) recreation for Linux & Windows written in pure Rust. Up to 32 parallel HTTP/1.1 sockets, ETA work-stealing, parallel YouTube 4K/MP3 with bundled ffmpeg & yt-dlp, SHA-256 verification, browser extension, and zero telemetry." />
-  <meta name="keywords" content="IDM for Linux, free IDM alternative, open source download manager, Rust download manager, multi-connection downloader, Windows download manager, Ubuntu download manager, Arch Linux download manager, Zorin OS download manager, yt-dlp GUI, ffmpeg video downloader, IDM-RS" />
+  <meta name="theme-color" content="#145da0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111214" media="(prefers-color-scheme: dark)" />
+  <title>IDM-RS — Free Open-Source IDM for Linux &amp; Windows</title>
+  <meta name="description" content="Download IDM-RS: a free, open-source Internet Download Manager for Linux &amp; Windows built in Rust. 32 parallel connections, 4K/MP3 YouTube, SHA-256, zero ads." />
+  <meta name="keywords" content="IDM-RS, IDM for Linux, free IDM alternative, Internet Download Manager Linux, open source download manager, Rust download manager, multi-connection downloader, Windows free download manager, Ubuntu download manager, Arch Linux download manager, Zorin OS download manager, yt-dlp GUI, ffmpeg video downloader" />
   <meta name="author" content="detective01-tech" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="https://idm-rs.com/" />
-  <link rel="icon" type="image/png" href="images/idm-rs.png" />
+  <link rel="alternate" hreflang="en" href="https://idm-rs.com/" />
+  <link rel="alternate" hreflang="x-default" href="https://idm-rs.com/" />
+  <link rel="icon" type="image/png" sizes="256x256" href="images/idm-rs.png" />
+  <link rel="apple-touch-icon" href="images/idm-rs.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="preconnect" href="https://api.github.com" crossorigin />
+  <link rel="preload" as="image" href="images/home.png" fetchpriority="high" />
 
   <!-- Open Graph / Social -->
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="IDM-RS Official" />
-  <meta property="og:title" content="IDM-RS — Free Open-Source Download Manager for Linux &amp; Windows" />
-  <meta property="og:description" content="Classic Internet Download Manager workflow rebuilt in pure Rust. Up to 32 parallel HTTP/1.1 connections, ETA work-stealing, parallel Video+Audio 4K/MP3 with bundled ffmpeg & yt-dlp, SHA-256 verification, and MIT open source." />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:site_name" content="IDM-RS" />
+  <meta property="og:title" content="IDM-RS — Free Open-Source IDM for Linux &amp; Windows" />
+  <meta property="og:description" content="Classic Internet Download Manager workflow rebuilt in pure Rust. Up to 32 parallel HTTP/1.1 connections, ETA work-stealing, parallel Video+Audio 4K/MP3 with bundled ffmpeg &amp; yt-dlp, SHA-256 verification, and zero telemetry." />
   <meta property="og:url" content="https://idm-rs.com/" />
   <meta property="og:image" content="https://idm-rs.com/images/home.png" />
+  <meta property="og:image:width" content="1098" />
+  <meta property="og:image:height" content="620" />
+  <meta property="og:image:alt" content="IDM-RS main downloads window showing classic Internet Download Manager interface on Linux and Windows" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="IDM-RS — Official Open-Source Download Manager for Linux &amp; Windows" />
-  <meta name="twitter:description" content="Pure-Rust multi-connection IDM recreation with 256 KiB RAM write buffering, parallel Video+Audio 4K/MP3, ETag & SHA-256 verification, and all-in-one installers." />
+  <meta name="twitter:title" content="IDM-RS — Free Open-Source IDM for Linux &amp; Windows" />
+  <meta name="twitter:description" content="Pure-Rust multi-connection IDM recreation with 32 parallel connections, 256 KiB RAM buffering, parallel 4K/MP3 YouTube with bundled ffmpeg &amp; yt-dlp, ETag &amp; SHA-256 checks." />
   <meta name="twitter:image" content="https://idm-rs.com/images/home.png" />
+  <meta name="twitter:image:alt" content="IDM-RS classic Internet Download Manager interface screenshot" />
 
-  <!-- Structured Data for Google Search Rich Snippets -->
+  <!-- Structured Data for Google Search Rich Snippets & Site Name -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "IDM-RS",
-    "operatingSystem": "Windows 10, Windows 11, Linux (Debian, Ubuntu, Zorin OS, Mint, Arch, Fedora, openSUSE)",
-    "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "0.9.8",
-    "license": "https://opensource.org/licenses/MIT",
-    "description": "Free, open-source, pure-Rust recreation of classic Windows Internet Download Manager (IDM) for Linux and Windows with multi-connection HTTP/1.1 segmented acceleration, dynamic work-stealing, parallel YouTube 4K/MP3 streams with bundled ffmpeg and yt-dlp, ETag/SHA-256 integrity checks, browser integration, queue scheduler, and site grabber.",
-    "url": "https://idm-rs.com/",
-    "downloadUrl": "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/latest",
-    "screenshot": "https://idm-rs.com/images/home.png",
-    "author": {
-      "@type": "Person",
-      "name": "detective01-tech",
-      "url": "https://github.com/detective01-tech"
-    },
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    }
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://idm-rs.com/#website",
+        "url": "https://idm-rs.com/",
+        "name": "IDM-RS",
+        "alternateName": ["IDM-RS Download Manager", "Internet Download Manager Rust"],
+        "description": "Official website for IDM-RS, a free MIT open-source multi-connection download manager for Linux and Windows built in Rust.",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://idm-rs.com/#organization" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://idm-rs.com/#organization",
+        "name": "IDM-RS",
+        "url": "https://idm-rs.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://idm-rs.com/images/idm-rs.png",
+          "width": 256,
+          "height": 256
+        },
+        "sameAs": [
+          "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://idm-rs.com/#software",
+        "name": "IDM-RS",
+        "alternateName": "Internet Download Manager (IDM-RS)",
+        "operatingSystem": "Windows 10, Windows 11, Linux (Debian, Ubuntu, Zorin OS, Linux Mint, Arch Linux, Fedora, openSUSE)",
+        "applicationCategory": "UtilitiesApplication",
+        "applicationSubCategory": "Download Manager",
+        "softwareVersion": "0.9.8",
+        "fileSize": "13MB",
+        "softwareRequirements": "64-bit Linux (glibc 2.35+) or Windows 10/11 x64",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": true,
+        "description": "Free, open-source, pure-Rust recreation of classic Windows Internet Download Manager (IDM) for Linux and Windows with up to 32 parallel HTTP/1.1 sockets, dynamic ETA work-stealing, parallel YouTube 4K/MP3 streams with bundled ffmpeg and yt-dlp, ETag and SHA-256 verification, browser integration, queue scheduler, and site grabber.",
+        "featureList": [
+          "Up to 32 parallel HTTP/1.1 segmented connections with dynamic ETA work-stealing",
+          "256 KiB per-worker RAM write buffering and atomic file finalization",
+          "Parallel Video + Audio 4K/1080p H.264/AAC MP4 and MP3 320k downloads with bundled ffmpeg & yt-dlp",
+          "Chrome, Brave, Edge, Vivaldi, and Firefox browser integration extension",
+          "Built-in SHA-256 checksum verifier and RFC 9110 If-Range/ETag resume guard",
+          "Queue Scheduler, Site Grabber, Batch Downloader, and Speed Limiter",
+          "Zero telemetry, zero ads, MIT open-source license"
+        ],
+        "url": "https://idm-rs.com/",
+        "downloadUrl": "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/latest",
+        "releaseNotes": "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases",
+        "codeRepository": "https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-",
+        "softwareHelp": "https://idm-rs.com/#setup",
+        "image": "https://idm-rs.com/images/home.png",
+        "screenshot": [
+          "https://idm-rs.com/images/home.png",
+          "https://idm-rs.com/images/progress-expanded.png",
+          "https://idm-rs.com/images/browser-overlay.png"
+        ],
+        "author": {
+          "@type": "Person",
+          "name": "detective01-tech",
+          "url": "https://github.com/detective01-tech"
+        },
+        "publisher": { "@id": "https://idm-rs.com/#organization" },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    ]
   }
   </script>
 
@@ -184,7 +250,7 @@
           <div class="hero-visual">
             <figure class="hero-shot" data-lightbox data-src="images/home.png" data-caption="IDM-RS Main Window — Classic IDM 6.37 toolbar, category tree, grid lines, multi-select, and integrated Ctrl+F search">
               <div class="hero-shot-badge">Click to expand</div>
-              <img src="images/home.png" alt="IDM-RS main downloads window showing classic Internet Download Manager interface on Linux" width="1100" height="620" />
+              <img src="images/home.png" alt="IDM-RS main downloads window showing classic Internet Download Manager interface for Linux and Windows" width="1098" height="620" fetchpriority="high" decoding="async" />
             </figure>
             <div class="hero-floating-pill" aria-hidden="true">
               <span class="pulse-dot"></span>
@@ -489,42 +555,42 @@
         <div class="gallery-grid">
           <figure class="shot-card" data-lightbox data-src="images/home.png" data-caption="IDM-RS Main Downloads Window — classic IDM 6.37 icons, category tree, grid lines, and Ctrl+F search">
             <div class="shot-thumb">
-              <img src="images/home.png" alt="IDM-RS main downloads window" loading="lazy" />
+              <img src="images/home.png" alt="IDM-RS main downloads window on Linux and Windows" width="1098" height="620" loading="lazy" decoding="async" />
               <span class="shot-zoom">Inspect ↗</span>
             </div>
             <figcaption><strong>Main Downloads Window</strong>Classic toolbar, categories tree, grid table &amp; quick search.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/progress-expanded.png" data-caption="Multi-Segment Progress Window — parallel connections with glossy green overall bar and live per-thread speeds">
             <div class="shot-thumb">
-              <img src="images/progress-expanded.png" alt="IDM-RS expanded multi-segment progress dialog" loading="lazy" />
+              <img src="images/progress-expanded.png" alt="IDM-RS expanded multi-segment progress dialog with parallel connections" width="574" height="622" loading="lazy" decoding="async" />
               <span class="shot-zoom">Inspect ↗</span>
             </div>
             <figcaption><strong>Live Multi-Segment Progress</strong>Parallel connections, full-width segment map &amp; ETA.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/progress-compact.png" data-caption="Compact Progress View — clean clutter-free popup toggleable with Show details >>">
             <div class="shot-thumb">
-              <img src="images/progress-compact.png" alt="IDM-RS compact progress dialog" loading="lazy" />
+              <img src="images/progress-compact.png" alt="IDM-RS compact download progress window" width="590" height="351" loading="lazy" decoding="async" />
               <span class="shot-zoom">Inspect ↗</span>
             </div>
             <figcaption><strong>Compact Progress Mode</strong>Clean minimal bar without clutter or intrusive windows.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/browser-overlay.png" data-caption="Browser Floating Download Panel — choose 4K, 2K, 1080p, 720p, 480p, 360p MP4, MP3 320k, or M4A right on the video">
             <div class="shot-thumb">
-              <img src="images/browser-overlay.png" alt="Floating Download this video quality dropdown in browser" loading="lazy" />
+              <img src="images/browser-overlay.png" alt="IDM-RS browser extension floating Download this video quality dropdown" width="468" height="559" loading="lazy" decoding="async" />
               <span class="shot-zoom">Inspect ↗</span>
             </div>
             <figcaption><strong>Browser Quality Selector</strong>Smart overlay positioned cleanly beside video controls.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/video-info-popup.png" data-caption="Download Video / Audio Info Popup — standalone popup with remembered category paths">
             <div class="shot-thumb">
-              <img src="images/video-info-popup.png" alt="IDM-RS Download Video/Audio Info popup" loading="lazy" />
+              <img src="images/video-info-popup.png" alt="IDM-RS Download Video and Audio Info confirmation popup" width="601" height="395" loading="lazy" decoding="async" />
               <span class="shot-zoom">Inspect ↗</span>
             </div>
             <figcaption><strong>Standalone Info Popup</strong>Appears without forcing the main home window open.</figcaption>
           </figure>
           <figure class="shot-card" data-lightbox data-src="images/scheduler.jpg" data-caption="Queue Scheduler — multiple queues, periodic sync, weekday grid, retries & completion actions">
             <div class="shot-thumb">
-              <img src="images/scheduler.jpg" alt="IDM-RS Queue Scheduler dialog" loading="lazy" />
+              <img src="images/scheduler.jpg" alt="IDM-RS Queue Scheduler and batch download automation dialog" width="1098" height="620" loading="lazy" decoding="async" />
               <span class="shot-zoom">Inspect ↗</span>
             </div>
             <figcaption><strong>Queue Scheduler</strong>Automate downloads with schedules, queues &amp; retry rules.</figcaption>
