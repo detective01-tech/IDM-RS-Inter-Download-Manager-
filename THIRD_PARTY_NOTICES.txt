@@ -14,6 +14,11 @@ command-line tools inside `bin/` (Windows & Linux tarballs) or
    - Source: https://github.com/yt-dlp/yt-dlp
    - License: The Unlicense (public domain)
 
+3. QuickJS-ng (`qjs`)
+   - Source: https://github.com/quickjs-ng/quickjs
+   - License: MIT License
+   - Used by `yt-dlp` to evaluate YouTube EJS extraction challenges locally.
+
 You can replace/update `yt-dlp` at any time without modifying the bundled copy
 by clicking "Update yt-dlp" in IDM-RS -> Options -> Browser, or by placing a
 newer binary at:

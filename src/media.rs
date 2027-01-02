@@ -119,15 +119,15 @@ pub fn friendly_ytdlp_error(raw: &str) -> String {
         || lower.contains("geo-restricted")
         || lower.contains("use a vpn")
     {
-        "Geo-blocked in this region — turn on a VPN or set a proxy in Options → Proxy".to_string()
+        "Geo-blocked in this region — browser VPN extensions don't cover desktop apps; use a system VPN or Options -> Proxy".to_string()
     } else if lower.contains("sign in to confirm") || lower.contains("not a bot") {
         "YouTube requested bot verification — refresh YouTube while signed in, wait a minute, and click Resume".to_string()
     } else if lower.contains("403") || lower.contains("forbidden") {
-        "HTTP 403 Forbidden — click Resume, or Options → Browser → Update yt-dlp".to_string()
+        "HTTP 403 Forbidden — click Resume, or Options -> Browser -> Update yt-dlp".to_string()
     } else if lower.contains("requested format is not available")
         || lower.contains("no video formats found")
     {
-        "Requested quality unavailable on this stream — click Resume or choose Best Quality (MP4)"
+        "Requested quality unavailable on this stream — click Resume, choose Best Quality (MP4), or update yt-dlp in Options -> Browser"
             .to_string()
     } else {
         raw.to_string()
@@ -290,6 +290,90 @@ pub fn ytdlp_available() -> bool {
 
 pub fn ffmpeg_available() -> bool {
     find_binary("ffmpeg").is_some()
+}
+
+/// Finds installed or bundled JavaScript runtimes (`deno`, `node`, `quickjs`, `bun`) so `yt-dlp`
+/// can solve YouTube's EJS `n`/`sig` challenges even when launched from a GUI without shell PATH
+/// managers like `nvm`, `volta`, or `fnm` loaded (and `yt-dlp` only enables `deno` by default!).
+pub fn detect_js_runtimes() -> Vec<(&'static str, PathBuf)> {
+    let mut found: Vec<(&'static str, PathBuf)> = Vec::new();
+    let mut push_unique = |name: &'static str, path: PathBuf| {
+        if path.is_file() && !found.iter().any(|(n, _)| *n == name) {
+            found.push((name, path));
+        }
+    };
+
+    #[cfg(windows)]
+    let (deno_exe, node_exe, bun_exe) = ("deno.exe", "node.exe", "bun.exe");
+    #[cfg(not(windows))]
+    let (deno_exe, node_exe, bun_exe) = ("deno", "node", "bun");
+
+    // 1. Deno (highest yt-dlp priority)
+    if let Some(p) = find_binary("deno") {
+        push_unique("deno", p);
+    } else if let Some(home) = dirs::home_dir() {
+        push_unique("deno", home.join(".deno").join("bin").join(deno_exe));
+    }
+
+    // 2. Node.js (PATH, nvm, volta, fnm, Windows Program Files)
+    if let Some(p) = find_binary("node") {
+        push_unique("node", p);
+    } else if let Some(home) = dirs::home_dir() {
+        // Scan ~/.nvm/versions/node/*/bin/node (pick highest lexicographical version folder)
+        let nvm_dir = home.join(".nvm").join("versions").join("node");
+        if let Ok(entries) = fs::read_dir(&nvm_dir) {
+            let mut versions: Vec<PathBuf> = entries
+                .filter_map(|e| e.ok())
+                .map(|e| e.path().join("bin").join(node_exe))
+                .filter(|p| p.is_file())
+                .collect();
+            versions.sort();
+            if let Some(latest) = versions.pop() {
+                push_unique("node", latest);
+            }
+        }
+        push_unique("node", home.join(".volta").join("bin").join(node_exe));
+        push_unique(
+            "node",
+            home.join(".fnm").join("current").join("bin").join(node_exe),
+        );
+    }
+    #[cfg(windows)]
+    {
+        push_unique("node", PathBuf::from(r"C:\Program Files\nodejs\node.exe"));
+        push_unique(
+            "node",
+            PathBuf::from(r"C:\Program Files (x86)\nodejs\node.exe"),
+        );
+        if let Some(local) = dirs::data_local_dir() {
+            push_unique("node", local.join("Volta").join("bin").join("node.exe"));
+            push_unique("node", local.join("Programs").join("nodejs").join("node.exe"));
+        }
+    }
+
+    // 3. QuickJS / quickjs-ng (`qjs` bundled inside IDM-RS all-in-one installers!)
+    if let Some(p) = find_binary("qjs").or_else(|| find_binary("quickjs")) {
+        push_unique("quickjs", p);
+    }
+
+    // 4. Bun
+    if let Some(p) = find_binary("bun") {
+        push_unique("bun", p);
+    } else if let Some(home) = dirs::home_dir() {
+        push_unique("bun", home.join(".bun").join("bin").join(bun_exe));
+    }
+
+    found
+}
+
+/// Formats `--js-runtimes RUNTIME:PATH` arguments for `yt-dlp` from detected JS runtimes.
+pub fn ytdlp_js_runtime_args() -> Vec<String> {
+    let mut args = Vec::new();
+    for (runtime, path) in detect_js_runtimes() {
+        args.push("--js-runtimes".to_string());
+        args.push(format!("{runtime}:{}", path.to_string_lossy()));
+    }
+    args
 }
 
 /// Selects universally playable H.264 (`avc1`) + AAC (`mp4a`) MP4 streams first so downloaded
@@ -638,6 +722,8 @@ async fn resolve_media_json(
     format: MediaFormat,
     has_ffmpeg: bool,
     proxy_url: Option<&str>,
+    cookie_file: Option<&Path>,
+    relaxed: bool,
 ) -> Option<ResolvedMedia> {
     let _permit = MEDIA_PROBE_SEMAPHORE.acquire().await.ok()?;
     let mut cmd = hidden_command(ytdlp_bin);
@@ -646,12 +732,27 @@ async fn resolve_media_json(
         .arg("--no-playlist")
         .arg("--playlist-items")
         .arg("1");
+    for a in ytdlp_js_runtime_args() {
+        cmd.arg(a);
+    }
     if let Some(p) = proxy_url {
         cmd.arg("--proxy").arg(p);
     }
+    if let Some(cf) = cookie_file {
+        cmd.arg("--cookies").arg(cf);
+    }
+    let selector = if relaxed {
+        match format {
+            MediaFormat::AudioMp3 | MediaFormat::AudioM4a => "ba/b",
+            _ if has_ffmpeg => "bv*+ba/b",
+            _ => "b",
+        }
+    } else {
+        format_selector(format, has_ffmpeg)
+    };
     let out = cmd
         .arg("-f")
-        .arg(format_selector(format, has_ffmpeg))
+        .arg(selector)
         .arg(url)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -867,11 +968,51 @@ pub async fn run_media_download(
         file_name: None,
     }));
 
-    // Step 1: Resolve direct stream metadata with `yt-dlp -J` (bounded to 2 concurrent probes)
+    // Step 1: Resolve direct stream metadata with `yt-dlp -J` (with JS runtimes + cookie fallback
+    // when YouTube asks for bot verification on the user's IP, so we still run full-speed Rust segments!)
     let proxy_url = proxy_url_from_settings(&settings);
-    if let Some(resolved) =
-        resolve_media_json(&ytdlp_bin, &task.url, format, has_ffmpeg, proxy_url.as_deref()).await
-    {
+    let mut resolved = resolve_media_json(
+        &ytdlp_bin,
+        &task.url,
+        format,
+        has_ffmpeg,
+        proxy_url.as_deref(),
+        None,
+        false,
+    )
+    .await;
+    if resolved.is_none() && !cancel_flag.load(Ordering::Relaxed) {
+        if let Some(cookie_file) = task
+            .cookies
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .and_then(|c| write_netscape_cookies(&task.url, c))
+        {
+            resolved = resolve_media_json(
+                &ytdlp_bin,
+                &task.url,
+                format,
+                has_ffmpeg,
+                proxy_url.as_deref(),
+                Some(cookie_file.path.as_path()),
+                false,
+            )
+            .await;
+            if resolved.is_none() && !cancel_flag.load(Ordering::Relaxed) {
+                resolved = resolve_media_json(
+                    &ytdlp_bin,
+                    &task.url,
+                    format,
+                    has_ffmpeg,
+                    proxy_url.as_deref(),
+                    Some(cookie_file.path.as_path()),
+                    true,
+                )
+                .await;
+            }
+        }
+    }
+    if let Some(resolved) = resolved {
         if cancel_flag.load(Ordering::Relaxed) {
             emit_paused(&event_tx, &task, 0, task.total_size);
             return;
@@ -1754,7 +1895,7 @@ async fn run_ytdlp_fallback(
     let mut relaxed_format = false;
     let mut alt_client: Option<&str> = None;
 
-    for attempt in 0..4 {
+    for attempt in 0..5 {
         let cookie_file = if use_cookies {
             task.cookies
                 .as_deref()
@@ -1966,6 +2107,10 @@ async fn run_ytdlp_attempt(
         .arg("10")
         .arg("--fragment-retries")
         .arg("10");
+
+    for a in ytdlp_js_runtime_args() {
+        cmd.arg(a);
+    }
 
     if force_ipv4 {
         cmd.arg("--force-ipv4");

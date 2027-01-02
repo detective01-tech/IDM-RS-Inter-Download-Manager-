@@ -79,7 +79,11 @@ if [ "$BUNDLE_MEDIA" -eq 1 ]; then
   fi
   install -m 755 "$FF_BIN" "$BUNDLE_DIR/ffmpeg"
   rm -rf "$FF_ARCHIVE" "$FF_EXTRACT"
-  echo "  Bundled tools ready: $(du -h "$BUNDLE_DIR/ffmpeg" "$BUNDLE_DIR/yt-dlp" | tr '\n' ' ')"
+
+  echo "Downloading QuickJS-ng JS runtime (qjs) for YouTube EJS challenges..."
+  curl -4 -sSfL https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-linux-x86_64 -o "$BUNDLE_DIR/qjs"
+  chmod 755 "$BUNDLE_DIR/qjs"
+  echo "  Bundled tools ready: $(du -h "$BUNDLE_DIR/ffmpeg" "$BUNDLE_DIR/yt-dlp" "$BUNDLE_DIR/qjs" | tr '\n' ' ')"
 fi
 
 # Detect minimum glibc version required by the compiled binary
@@ -107,6 +111,9 @@ if [ -f "$BUNDLE_DIR/ffmpeg" ]; then
 fi
 if [ -f "$BUNDLE_DIR/yt-dlp" ]; then
   install -m 755 "$BUNDLE_DIR/yt-dlp" "$UNI_DIR/bin/yt-dlp"
+fi
+if [ -f "$BUNDLE_DIR/qjs" ]; then
+  install -m 755 "$BUNDLE_DIR/qjs" "$UNI_DIR/bin/qjs"
 fi
 cp -a "$ROOT_DIR/assets" "$UNI_DIR/assets"
 cp -a "$ROOT_DIR/extension" "$UNI_DIR/extension"
@@ -137,13 +144,16 @@ if command -v dpkg-deb >/dev/null 2>&1; then
 
   install -m 755 "$UNI_DIR/bin/idm-rs" "$DEB_DIR/usr/bin/idm-rs"
   install -m 755 "$UNI_DIR/bin/idm-rs-host" "$DEB_DIR/usr/bin/idm-rs-host"
-  if [ -f "$BUNDLE_DIR/ffmpeg" ] || [ -f "$BUNDLE_DIR/yt-dlp" ]; then
+  if [ -f "$BUNDLE_DIR/ffmpeg" ] || [ -f "$BUNDLE_DIR/yt-dlp" ] || [ -f "$BUNDLE_DIR/qjs" ]; then
     mkdir -p "$DEB_DIR/usr/lib/idm-rs/bin"
     if [ -f "$BUNDLE_DIR/ffmpeg" ]; then
       install -m 755 "$BUNDLE_DIR/ffmpeg" "$DEB_DIR/usr/lib/idm-rs/bin/ffmpeg"
     fi
     if [ -f "$BUNDLE_DIR/yt-dlp" ]; then
       install -m 755 "$BUNDLE_DIR/yt-dlp" "$DEB_DIR/usr/lib/idm-rs/bin/yt-dlp"
+    fi
+    if [ -f "$BUNDLE_DIR/qjs" ]; then
+      install -m 755 "$BUNDLE_DIR/qjs" "$DEB_DIR/usr/lib/idm-rs/bin/qjs"
     fi
   fi
   mkdir -p "$DEB_DIR/usr/share/doc/idm-rs"
@@ -394,6 +404,9 @@ package() {
   fi
   if [ -f bin/yt-dlp ]; then
     install -Dm755 bin/yt-dlp "\$pkgdir/usr/lib/idm-rs/bin/yt-dlp"
+  fi
+  if [ -f bin/qjs ]; then
+    install -Dm755 bin/qjs "\$pkgdir/usr/lib/idm-rs/bin/qjs"
   fi
   install -Dm644 THIRD_PARTY_NOTICES.txt "\$pkgdir/usr/share/doc/idm-rs/THIRD_PARTY_NOTICES.txt"
   install -Dm644 assets/idm-rs.svg "\$pkgdir/usr/share/icons/hicolor/scalable/apps/idm-rs.svg"

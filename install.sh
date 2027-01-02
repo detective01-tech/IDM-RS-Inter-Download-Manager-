@@ -53,8 +53,8 @@ if [ -f "$ICON_PNG_SRC" ]; then
   install -m 644 "$ICON_PNG_SRC" "$ICON_PNG_DIR/idm-rs.png"
 fi
 
-# Install bundled ffmpeg / yt-dlp from all-in-one tarball (isolated under ~/.local/lib/idm-rs/bin)
-for TOOL in ffmpeg yt-dlp; do
+# Install bundled ffmpeg / yt-dlp / qjs from all-in-one tarball (isolated under ~/.local/lib/idm-rs/bin)
+for TOOL in ffmpeg yt-dlp qjs; do
   if [ -f "$SCRIPT_DIR/bin/$TOOL" ]; then
     install -m 755 "$SCRIPT_DIR/bin/$TOOL" "$BUNDLED_BIN_DIR/$TOOL"
     echo "  Bundled $TOOL installed to $BUNDLED_BIN_DIR/$TOOL"

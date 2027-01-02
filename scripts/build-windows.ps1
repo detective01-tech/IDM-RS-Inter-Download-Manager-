@@ -53,6 +53,9 @@ if ($BundleMedia) {
     if (-not $FfExe) { throw "Failed to locate ffmpeg.exe inside downloaded archive." }
     Copy-Item $FfExe.FullName (Join-Path $BundleBinDir "ffmpeg.exe")
     Remove-Item -Recurse -Force $FfZip, $FfExtract
+
+    Write-Host "Downloading QuickJS-ng JS runtime (qjs.exe) for YouTube EJS challenges..."
+    Invoke-WebRequest -Uri "https://github.com/quickjs-ng/quickjs/releases/latest/download/qjs-windows-x86_64.exe" -OutFile (Join-Path $BundleBinDir "qjs.exe") -UseBasicParsing
     Write-Host "  Bundled tools ready in dist\.win-staging\bin\"
 }
 

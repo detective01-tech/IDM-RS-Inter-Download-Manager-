@@ -847,6 +847,18 @@ fn media_proxy_cookies_and_error_helpers() {
     assert!(
         friendly_ytdlp_error("Sign in to confirm you're not a bot").contains("bot verification")
     );
+    // Ensure ASCII arrows (->) are used so egui never renders missing-glyph boxes
+    assert!(!friendly_ytdlp_error("geo-restricted").contains('→'));
+    assert!(!friendly_ytdlp_error("HTTP 403 Forbidden").contains('→'));
+    assert!(!friendly_ytdlp_error("Requested format is not available").contains('→'));
+
+    // Verify JS runtime arg pairs are well-formed when any runtime (deno/node/qjs/bun) is present
+    let js_args = crate::media::ytdlp_js_runtime_args();
+    assert_eq!(js_args.len() % 2, 0);
+    for pair in js_args.chunks_exact(2) {
+        assert_eq!(pair[0], "--js-runtimes");
+        assert!(pair[1].contains(':'), "expected runtime:path, got {}", pair[1]);
+    }
 }
 
 #[test]
