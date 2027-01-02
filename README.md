@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://detective01-tech.github.io/IDM-RS-Inter-Download-Manager-/">🌐 Official Website</a></strong> •
+  <strong><a href="https://idm-rs.com/">🌐 Official Website (idm-rs.com)</a></strong> •
   <strong><a href="https://github.com/detective01-tech/IDM-RS-Inter-Download-Manager-/releases/latest">⬇ Download Latest (v0.9.8)</a></strong> •
   <a href="CONTRIBUTING.md">Contributing</a> •
   <a href="SECURITY.md">Security</a>
